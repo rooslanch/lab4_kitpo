@@ -212,10 +212,10 @@ README.md · REPORT_MATERIALS.md · project_dump.txt · TODO.md
 - [x] `README.md` — архитектура тестов, как запускать (обычный/по-тегу/perf), список мутантов
 - [ ] `REPORT_MATERIALS.md` — разделы строго по заданию: структурное (таблица условий/путей + числа JaCoCo),
       функциональное (10 кейсов + границы), полупрозрачный ящик, дефекты (таблица из Батча 5), производительность и память
-- [ ] `project_dump.txt` — одной командой (build-скрипты + все `.kt` из main и test)
+- [x] `project_dump.txt` — одной командой (build-скрипты + все `.kt` из main и test)
 - [x] `gradlew.bat clean build`, `gradlew.bat test`, `gradlew.bat perfTest` — все зелёные
 - [ ] Собрать `.docx` пайплайном `DocxAgentReformed\examples\title_and_appendix` (титул + приложение с листингом)
-- [ ] Закоммитить (и `push`, если remote доступен)
+- [x] Закоммитить (и `push`, если remote доступен)
 - [—] Графики времени/памяти и скриншоты отчётов JUnit/JaCoCo — **вставляет пользователь** в готовый `.docx` вручную (пайплайн картинки не умеет)
 
 ---
