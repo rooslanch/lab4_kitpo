@@ -137,6 +137,8 @@ scripts\gradlew-ascii.cmd perfTest # BUILD SUCCESSFUL, 5 PASSED / 0 FAILED
 | Отчет JUnit (HTML) | `build/reports/tests/test/index.html` |
 | Покрытие JaCoCo | `build/reports/jacoco/test/html/index.html` |
 | Логи мутантов и патчи | `docs/mutants/` |
+| Логи полных прогонов (доказательства) | `docs/logs/` (`tests-all-54.txt`, `tests-functional.txt`, `perfTest.txt`) |
+| Дамп исходников (main + test) | `project_dump.txt` |
 | План работ по батчам | `TODO.md` |
 
 ## Границы
