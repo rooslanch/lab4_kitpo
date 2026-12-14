@@ -1,0 +1,13 @@
+diff --git a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+index 14b90e8..46a5a7f 100644
+--- a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
++++ b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+@@ -183,7 +183,7 @@ class SinglyLinkedList<T : Any> {
+ 
+         // Остаток дописывается цепочкой как есть — он уже заканчивается null
+         val rest = left ?: right
+-        if (rest != null) append(rest)
++        // MUTANT S2: остаток подсписка теряется
+ 
+         return resultHead
+     }

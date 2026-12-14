@@ -1,0 +1,13 @@
+diff --git a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+index 14b90e8..a0bf497 100644
+--- a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
++++ b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+@@ -124,7 +124,7 @@ class SinglyLinkedList<T : Any> {
+      */
+     fun sort(comp: Comparator<T>) {
+         if (head?.next == null) return
+-        head = mergeSort(head, comp)
++        mergeSort(head, comp)
+         var last = head
+         while (last?.next != null) last = last.next
+         tail = last

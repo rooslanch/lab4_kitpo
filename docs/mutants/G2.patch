@@ -1,0 +1,13 @@
+diff --git a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+index 14b90e8..811ece8 100644
+--- a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
++++ b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+@@ -170,7 +170,7 @@ class SinglyLinkedList<T : Any> {
+         }
+ 
+         while (left != null && right != null) {
+-            if (comp.compare(left.data, right.data) <= 0) {
++            if (comp.compare(right.data, left.data) <= 0) {
+                 val next = left
+                 left = left.next
+                 append(next)

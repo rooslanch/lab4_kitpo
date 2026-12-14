@@ -1,0 +1,672 @@
+МУТАНТ G3 (полупрозрачный): rest = left ?: right заменить на rest = left (потеря правого хвоста)
+Замена: val rest = left ?: right
+Новое : val rest = left
+Результат: пройдено=23, упало=36, сборка=FAILED
+======================================================================
+
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :processResources NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :compileKotlin
+> Task :compileJava NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :jar
+> Task :compileTestKotlin UP-TO-DATE
+> Task :compileTestJava NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :test
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 1. одинаковые значения STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [5, 5, 5, 5, 5]
+          получено : [5]
+    FAIL  1. одинаковые значения — Позиция 1: ожидалось 5, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 1. одинаковые значения FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 5, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 2. исходный набор неупорядочен STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 4
+          ожидалось: [1, 1, 2, 3, 4, 5, 6, 9]
+          получено : [1, 1, 2, 3]
+    FAIL  2. исходный набор неупорядочен — Позиция 4: ожидалось 4, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 2. исходный набор неупорядочен FAILED
+    org.opentest4j.AssertionFailedError: Позиция 4: ожидалось 4, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 3. упорядочен в прямом порядке STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 4, 5]
+          получено : [1]
+    FAIL  3. упорядочен в прямом порядке — Позиция 1: ожидалось 2, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 3. упорядочен в прямом порядке FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 4. упорядочен в обратном порядке STANDARD_OUT
+        OK: [1, 2, 3, 4, 5]
+    PASS  4. упорядочен в обратном порядке
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 4. упорядочен в обратном порядке PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 5. повторяющиеся элементы STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 3
+          ожидалось: [1, 1, 2, 2, 2]
+          получено : [1, 1, 2]
+    FAIL  5. повторяющиеся элементы — Позиция 3: ожидалось 2, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 5. повторяющиеся элементы FAILED
+    org.opentest4j.AssertionFailedError: Позиция 3: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 6. несколько групп повторов STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [1, 1, 2, 2, 3, 3]
+          получено : [1, 1, 3]
+    FAIL  6. несколько групп повторов — Позиция 2: ожидалось 2, получено 3
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 6. несколько групп повторов FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось 2, получено 3
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 7. экстремум в середине STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [1, 2, 2, 3, 9]
+          получено : [1, 2]
+    FAIL  7. экстремум в середине — Позиция 2: ожидалось 2, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 7. экстремум в середине FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 8. экстремум в начале STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [1, 2, 3, 9]
+          получено : [1, 2, 9]
+    FAIL  8. экстремум в начале — Позиция 2: ожидалось 3, получено 9
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 8. экстремум в начале FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось 3, получено 9
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 9. экстремум в конце STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 9]
+          получено : [1]
+    FAIL  9. экстремум в конце — Позиция 1: ожидалось 2, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 9. экстремум в конце FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 10. несколько совпадающих экстремумов STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 3
+          ожидалось: [1, 2, 9, 9, 9]
+          получено : [1, 2, 9]
+    FAIL  10. несколько совпадающих экстремумов — Позиция 3: ожидалось 9, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > обязательный тестовый случай > 10. несколько совпадающих экстремумов FAILED
+    org.opentest4j.AssertionFailedError: Позиция 3: ожидалось 9, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.requiredCase(FunctionalSortTest.kt:47)
+
+Батч 3. Функциональное тестирование: свойства и границы > StringType: строки с общим префиксом и повторами STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [item1, item10, item10, item2, item2]
+          получено : [item1, item10]
+    FAIL  StringType: строки с общим префиксом и повторами — Позиция 2: ожидалось item10, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > StringType: строки с общим префиксом и повторами FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось item10, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.stringTypePrefixesAndDuplicates(FunctionalSortTest.kt:91)
+
+Батч 3. Функциональное тестирование: свойства и границы > StringType: лексикографический порядок STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [apple, banana, cherry, date, elderberry]
+          получено : [apple, banana]
+    FAIL  StringType: лексикографический порядок — Позиция 2: ожидалось cherry, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > StringType: лексикографический порядок FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось cherry, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.stringTypeSorted(FunctionalSortTest.kt:83)
+
+Батч 3. Функциональное тестирование: свойства и границы > IntegerBitSet: порядок по мощности множества STANDARD_OUT
+        OK: [{2}, {3, 7}, {1, 5, 10}]
+    PASS  IntegerBitSet: порядок по мощности множества
+
+Батч 3. Функциональное тестирование: свойства и границы > IntegerBitSet: порядок по мощности множества PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > свойство: 200 случайных наборов сортируются как IntArray.sorted (seed фиксирован) STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 7
+          ожидалось: [-49, -48, -47, -46, -43, -43, -42, -41, -36, -32, -30, -27, -26, -25, -18, -18, -11, -10, -7, -2, 1, 5, 8, 10, 12, 13, 15, 19, 20, 29, 32, 43, 44, 46, 50]
+          получено : [-49, -48, -47, -46, -43, -43, -42, -36, -32, -18, -11]
+    FAIL  свойство: 200 случайных наборов сортируются как IntArray.sorted (seed фиксирован) — Позиция 7: ожидалось -41, получено -36
+
+Батч 3. Функциональное тестирование: свойства и границы > свойство: 200 случайных наборов сортируются как IntArray.sorted (seed фиксирован) FAILED
+    org.opentest4j.AssertionFailedError: Позиция 7: ожидалось -41, получено -36
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.randomListsMatchStandardSort(FunctionalSortTest.kt:71)
+
+Батч 3. Функциональное тестирование: свойства и границы > IntegerBitSet: множества равной мощности сохраняют состав STANDARD_OUT
+        НЕСОВПАДЕНИЕ состава
+          ожидалось: [{0}, {1}, {2}]
+          получено : [{0}]
+    FAIL  IntegerBitSet: множества равной мощности сохраняют состав — Состав элементов списка изменился ==> expected: <[{0}, {1}, {2}]> but was: <[{0}]>
+
+Батч 3. Функциональное тестирование: свойства и границы > IntegerBitSet: множества равной мощности сохраняют состав FAILED
+    org.opentest4j.AssertionFailedError: Состав элементов списка изменился ==> expected: <[{0}, {1}, {2}]> but was: <[{0}]>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1156)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertEquals(JUnitSupport.kt:32)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.assertEquals(Assertions.kt:83)
+        at app//kotlin.test.AssertionsKt.assertEquals(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSameContent(SortAssertions.kt:63)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.integerBitSetEqualCardinality(FunctionalSortTest.kt:115)
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > пустой набор STANDARD_OUT
+        OK: []
+    PASS  пустой набор
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > пустой набор PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > один элемент STANDARD_OUT
+        OK: [42]
+    PASS  один элемент
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > один элемент PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > два элемента STANDARD_OUT
+        OK: [1, 2]
+    PASS  два элемента
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > два элемента PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k - 1 = 7 STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6, 7]
+    PASS  длина 2^k - 1 = 7
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k - 1 = 7 PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k = 8 STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6, 7, 8]
+    PASS  длина 2^k = 8
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k = 8 PASSED
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k + 1 = 9 STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 3
+          ожидалось: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+          получено : [1, 2, 3, 8, 9]
+    FAIL  длина 2^k + 1 = 9 — Позиция 3: ожидалось 4, получено 8
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > длина 2^k + 1 = 9 FAILED
+    org.opentest4j.AssertionFailedError: Позиция 3: ожидалось 4, получено 8
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.boundaryCase(FunctionalSortTest.kt:59)
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > повторы в начале STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 1, 1, 2, 3]
+          получено : [1]
+    FAIL  повторы в начале — Позиция 1: ожидалось 1, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > повторы в начале FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 1, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.boundaryCase(FunctionalSortTest.kt:59)
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > повторы в конце STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 3, 3]
+          получено : [1]
+    FAIL  повторы в конце — Позиция 1: ожидалось 2, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > повторы в конце FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.boundaryCase(FunctionalSortTest.kt:59)
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > отрицательные значения STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [-10, -3, -1, 0, 5]
+          получено : [-10, -3]
+    FAIL  отрицательные значения — Позиция 2: ожидалось -1, получено null
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > отрицательные значения FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось -1, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.FunctionalSortTest.boundaryCase(FunctionalSortTest.kt:59)
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > границы диапазона Int STANDARD_OUT
+        OK: [-2147483648, 0, 2147483647]
+    PASS  границы диапазона Int
+
+Батч 3. Функциональное тестирование: свойства и границы > граничное значение > границы диапазона Int PASSED
+
+Батч 4. Полупрозрачный ящик: свойства реализации > после сортировки tail указывает на последний элемент STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 100]
+    PASS  после сортировки tail указывает на последний элемент
+
+Батч 4. Полупрозрачный ящик: свойства реализации > после сортировки tail указывает на последний элемент PASSED
+
+Батч 4. Полупрозрачный ящик: свойства реализации > объекты данных не подменяются и не создаются заново STANDARD_OUT
+    PASS  объекты данных не подменяются и не создаются заново
+
+Батч 4. Полупрозрачный ящик: свойства реализации > объекты данных не подменяются и не создаются заново PASSED
+
+Батч 4. Полупрозрачный ящик: свойства реализации > счетчик сравнений растет при удвоении n (грубая проверка сложности) STANDARD_OUT
+        сравнений: n=512 -> 1232, n=1024 -> 2798 (отношение 2,27)
+    PASS  счетчик сравнений растет при удвоении n (грубая проверка сложности)
+
+Батч 4. Полупрозрачный ящик: свойства реализации > счетчик сравнений растет при удвоении n (грубая проверка сложности) PASSED
+
+Батч 4. Полупрозрачный ящик: свойства реализации > устойчивость: множества равной мощности остаются в исходном порядке STANDARD_OUT
+    FAIL  устойчивость: множества равной мощности остаются в исходном порядке — Множества равной мощности переставлены — устойчивость нарушена ==> expected: <[{0}, {1}, {2}]> but was: <[{0}]>
+
+Батч 4. Полупрозрачный ящик: свойства реализации > устойчивость: множества равной мощности остаются в исходном порядке FAILED
+    org.opentest4j.AssertionFailedError: Множества равной мощности переставлены — устойчивость нарушена ==> expected: <[{0}, {1}, {2}]> but was: <[{0}]>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1156)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertEquals(JUnitSupport.kt:32)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.assertEquals(Assertions.kt:83)
+        at app//kotlin.test.AssertionsKt.assertEquals(Unknown Source)
+        at app//com.example.lab3_kitpo.GreyBoxSortTest.stabilityWithEqualCardinality(GreyBoxSortTest.kt:69)
+
+Батч 4. Полупрозрачный ящик: свойства реализации > устойчивость: равные IntValue сохраняют относительный порядок STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 1, 1, 3, 5]
+          получено : [1]
+    FAIL  устойчивость: равные IntValue сохраняют относительный порядок — Позиция 1: ожидалось 1, получено null
+
+Батч 4. Полупрозрачный ящик: свойства реализации > устойчивость: равные IntValue сохраняют относительный порядок FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 1, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.GreyBoxSortTest.stabilityWithEqualIntValues(GreyBoxSortTest.kt:49)
+
+Батч 4. Полупрозрачный ящик: свойства реализации > счетчик сравнений: n=1024 укладывается в n*log2(n), а не в n^2 STANDARD_OUT
+        n=1024, сравнений=2798, n*log2(n)=10240, n^2=1048576
+    FAIL  счетчик сравнений: n=1024 укладывается в n*log2(n), а не в n^2 — Сравнений слишком мало: 2798
+
+Батч 4. Полупрозрачный ящик: свойства реализации > счетчик сравнений: n=1024 укладывается в n*log2(n), а не в n^2 FAILED
+    org.opentest4j.AssertionFailedError: Сравнений слишком мало: 2798
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.Asserter.assertTrue(Assertions.kt:1545)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertTrue(JUnitSupport.kt:30)
+        at app//kotlin.test.Asserter.assertTrue(Assertions.kt:1555)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertTrue(JUnitSupport.kt:30)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.assertTrue(Assertions.kt:44)
+        at app//kotlin.test.AssertionsKt.assertTrue(Unknown Source)
+        at app//com.example.lab3_kitpo.GreyBoxSortTest.comparisonCountGrowsLikeNLogN(GreyBoxSortTest.kt:124)
+
+Батч 4. Полупрозрачный ящик: свойства реализации > идемпотентность: повторная сортировка не меняет порядок STANDARD_OUT
+    FAIL  идемпотентность: повторная сортировка не меняет порядок — Повторная сортировка изменила порядок ==> expected: <[1, 2, 2, 5, 7, 9]> but was: <[1]>
+
+Батч 4. Полупрозрачный ящик: свойства реализации > идемпотентность: повторная сортировка не меняет порядок FAILED
+    org.opentest4j.AssertionFailedError: Повторная сортировка изменила порядок ==> expected: <[1, 2, 2, 5, 7, 9]> but was: <[1]>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1156)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertEquals(JUnitSupport.kt:32)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.assertEquals(Assertions.kt:83)
+        at app//kotlin.test.AssertionsKt.assertEquals(Unknown Source)
+        at app//com.example.lab3_kitpo.GreyBoxSortTest.idempotent(GreyBoxSortTest.kt:94)
+
+Батч 1. Smoke: инфраструктура тестов > пустой список не меняется STANDARD_OUT
+        OK: []
+    PASS  пустой список не меняется
+
+Батч 1. Smoke: инфраструктура тестов > пустой список не меняется PASSED
+
+Батч 1. Smoke: инфраструктура тестов > сортировка трех элементов по возрастанию STANDARD_OUT
+        OK: [1, 2, 3]
+    PASS  сортировка трех элементов по возрастанию
+
+Батч 1. Smoke: инфраструктура тестов > сортировка трех элементов по возрастанию PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > шесть элементов STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6]
+    PASS  шесть элементов
+
+Батч 2. Структурное тестирование: операторы, условия, пути > шесть элементов PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > восемь элементов (2^3) STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6, 7, 8]
+    PASS  восемь элементов (2^3)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > восемь элементов (2^3) PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > уже отсортирован: все сравнения дают true STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+          получено : [1]
+    FAIL  уже отсортирован: все сравнения дают true — Позиция 1: ожидалось 2, получено null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > уже отсортирован: все сравнения дают true FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.alreadySorted(StructuralSortTest.kt:134)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > пустой список: head == null STANDARD_OUT
+        OK: []
+    PASS  пустой список: head == null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > пустой список: head == null PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > повторяющиеся значения: сравнение <= дает true STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [1, 1, 1, 2, 2, 2]
+          получено : [1, 1, 2]
+    FAIL  повторяющиеся значения: сравнение <= дает true — Позиция 2: ожидалось 1, получено 2
+
+Батч 2. Структурное тестирование: операторы, условия, пути > повторяющиеся значения: сравнение <= дает true FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось 1, получено 2
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.duplicates(StructuralSortTest.kt:177)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > семь элементов (2^3 - 1) STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6, 7]
+    PASS  семь элементов (2^3 - 1)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > семь элементов (2^3 - 1) PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > повторная сортировка: путь обновления tail в sort STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 5, 7, 9]
+          получено : [1]
+    FAIL  повторная сортировка: путь обновления tail в sort — Позиция 1: ожидалось 2, получено null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > повторная сортировка: путь обновления tail в sort FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.sortTwice(StructuralSortTest.kt:199)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > сложный неупорядоченный набор (смешанные пути слияния) STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 11
+          ожидалось: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+          получено : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 15]
+    FAIL  сложный неупорядоченный набор (смешанные пути слияния) — Позиция 11: ожидалось 12, получено 15
+
+Батч 2. Структурное тестирование: операторы, условия, пути > сложный неупорядоченный набор (смешанные пути слияния) FAILED
+    org.opentest4j.AssertionFailedError: Позиция 11: ожидалось 12, получено 15
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.mixedPaths(StructuralSortTest.kt:169)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два элемента по возрастанию STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2]
+          получено : [1]
+    FAIL  два элемента по возрастанию — Позиция 1: ожидалось 2, получено null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два элемента по возрастанию FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.twoAscending(StructuralSortTest.kt:58)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > один элемент: head.next == null STANDARD_OUT
+        OK: [7]
+    PASS  один элемент: head.next == null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > один элемент: head.next == null PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > правый подсписок кончается первым: rest = левая половина STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 10, 20, 30]
+          получено : [1, 10]
+    FAIL  правый подсписок кончается первым: rest = левая половина — Позиция 1: ожидалось 2, получено 10
+
+Батч 2. Структурное тестирование: операторы, условия, пути > правый подсписок кончается первым: rest = левая половина FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено 10
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.rightExhaustedFirst(StructuralSortTest.kt:160)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > сортировка не изменяет состав и размер STANDARD_OUT
+        НЕСОВПАДЕНИЕ состава
+          ожидалось: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+          получено : [1, 2, 4, 7, 9]
+    FAIL  сортировка не изменяет состав и размер — Состав элементов списка изменился ==> expected: <[1, 2, 3, 4, 5, 6, 7, 8, 9]> but was: <[1, 2, 4, 7, 9]>
+
+Батч 2. Структурное тестирование: операторы, условия, пути > сортировка не изменяет состав и размер FAILED
+    org.opentest4j.AssertionFailedError: Состав элементов списка изменился ==> expected: <[1, 2, 3, 4, 5, 6, 7, 8, 9]> but was: <[1, 2, 4, 7, 9]>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1156)
+        at app//kotlin.test.junit5.JUnit5Asserter.assertEquals(JUnitSupport.kt:32)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.assertEquals(Assertions.kt:83)
+        at app//kotlin.test.AssertionsKt.assertEquals(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSameContent(SortAssertions.kt:63)
+        at app//com.example.lab3_kitpo.StructuralSortTest.sizeAndContentPreserved(StructuralSortTest.kt:190)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > пять элементов: нечетная длина STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 2
+          ожидалось: [1, 2, 3, 4, 5]
+          получено : [1, 2, 4, 5]
+    FAIL  пять элементов: нечетная длина — Позиция 2: ожидалось 3, получено 4
+
+Батч 2. Структурное тестирование: операторы, условия, пути > пять элементов: нечетная длина FAILED
+    org.opentest4j.AssertionFailedError: Позиция 2: ожидалось 3, получено 4
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.fiveElements(StructuralSortTest.kt:100)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > четыре элемента: ровное деление пополам STANDARD_OUT
+        OK: [1, 2, 3, 4]
+    PASS  четыре элемента: ровное деление пополам
+
+Батч 2. Структурное тестирование: операторы, условия, пути > четыре элемента: ровное деление пополам PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > после сортировки список остается рабочим (addToEnd идет в конец) STANDARD_OUT
+        OK: [1, 3, 4, 99]
+    PASS  после сортировки список остается рабочим (addToEnd идет в конец)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > после сортировки список остается рабочим (addToEnd идет в конец) PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > три элемента: цикл middle выполняется один раз STANDARD_OUT
+        OK: [1, 2, 3]
+    PASS  три элемента: цикл middle выполняется один раз
+
+Батч 2. Структурное тестирование: операторы, условия, пути > три элемента: цикл middle выполняется один раз PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > обратный порядок: все сравнения дают false STANDARD_OUT
+        OK: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    PASS  обратный порядок: все сравнения дают false
+
+Батч 2. Структурное тестирование: операторы, условия, пути > обратный порядок: все сравнения дают false PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два элемента по убыванию (одна перестановка) STANDARD_OUT
+        OK: [1, 2]
+    PASS  два элемента по убыванию (одна перестановка)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два элемента по убыванию (одна перестановка) PASSED
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два равных элемента STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [5, 5]
+          получено : [5]
+    FAIL  два равных элемента — Позиция 1: ожидалось 5, получено null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > два равных элемента FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 5, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.twoEqual(StructuralSortTest.kt:74)
+
+Батч 2. Структурное тестирование: операторы, условия, пути > левый подсписок кончается первым: rest = правая половина STANDARD_OUT
+        НЕСОВПАДЕНИЕ на позиции 1
+          ожидалось: [1, 2, 3, 10, 20, 30]
+          получено : [1]
+    FAIL  левый подсписок кончается первым: rest = правая половина — Позиция 1: ожидалось 2, получено null
+
+Батч 2. Структурное тестирование: операторы, условия, пути > левый подсписок кончается первым: rest = правая половина FAILED
+    org.opentest4j.AssertionFailedError: Позиция 1: ожидалось 2, получено null
+        at app//org.junit.jupiter.api.AssertionUtils.fail(AssertionUtils.java:38)
+        at app//org.junit.jupiter.api.Assertions.fail(Assertions.java:138)
+        at app//kotlin.test.junit5.JUnit5Asserter.fail(JUnitSupport.kt:56)
+        at app//kotlin.test.AssertionsKt__AssertionsKt.fail(Assertions.kt:1343)
+        at app//kotlin.test.AssertionsKt.fail(Unknown Source)
+        at app//com.example.lab3_kitpo.support.SortAssertionsKt.assertSorted(SortAssertions.kt:51)
+        at app//com.example.lab3_kitpo.StructuralSortTest.leftExhaustedFirst(StructuralSortTest.kt:152)
+
+54 tests completed, 31 failed
+
+> Task :test FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///C:/lab4_ascii/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 4s
+4 actionable tasks: 3 executed, 1 up-to-date

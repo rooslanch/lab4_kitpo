@@ -1,0 +1,2270 @@
+Project dump: lab4_kitpo (Kotlin, л.р.4 — модульное тестирование сортировки) | 2026-12-14 18:29
+Files: 23
+======================================================================
+
+--- FILE: build.gradle.kts (97 lines) ---
+
+plugins {
+    kotlin("jvm") version "2.4.20"
+    application
+    jacoco
+}
+
+group = "com.example"
+version = "1.0-SNAPSHOT"
+
+repositories {
+    mavenCentral()
+}
+
+// ===== JavaFX: версия и платформенный classifier =====
+// Классификатор нужен, потому что артефакты org.openjfx содержат
+// нативные библиотеки, разные для win/mac/linux.
+val javafxVersion = "21.0.6"
+val javafxClassifier: String = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    val isArm = arch.contains("aarch64") || arch.contains("arm64")
+    when {
+        os.contains("win") -> "win"
+        os.contains("mac") -> if (isArm) "mac-aarch64" else "mac"
+        else -> if (isArm) "linux-aarch64" else "linux"
+    }
+}
+
+dependencies {
+    // JSON-сериализация — та же библиотека, что в lab1
+    implementation("org.json:json:20240303")
+
+    // JavaFX (программная разметка, без FXML)
+    implementation("org.openjfx:javafx-base:$javafxVersion:$javafxClassifier")
+    implementation("org.openjfx:javafx-graphics:$javafxVersion:$javafxClassifier")
+    implementation("org.openjfx:javafx-controls:$javafxVersion:$javafxClassifier")
+
+    // ===== Тестирование (л.р.4) =====
+    testImplementation(kotlin("test"))                                // ассерты в стиле Kotlin
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")      // JUnit 5 + @ParameterizedTest
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")     // Gradle 9 не подставляет сам
+    testImplementation("org.openjdk.jol:jol-core:0.17")               // точный размер объектов (память)
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+application {
+    // Главный класс консольной демонстрации (файл MainDemo.kt, top-level main)
+    mainClass.set("com.example.lab3_kitpo.MainDemoKt")
+
+    // Чтобы кириллица в консольном выводе не превращалась в кракозябры
+    applicationDefaultJvmArgs = listOf("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
+}
+
+tasks.test {
+    useJUnitPlatform {
+        excludeTags("perf")            // обычный прогон быстрый и без таймингов
+    }
+    finalizedBy(tasks.jacocoTestReport)
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true     // println из тестов попадает в лог прогона
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// Тяжёлые тесты производительности и памяти: gradlew.bat perfTest
+tasks.register<Test>("perfTest") {
+    group = "verification"
+    description = "Тестирование производительности и профилирование памяти метода сортировки"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("perf") }
+    shouldRunAfter(tasks.test)
+    testLogging {
+        events("passed", "failed")
+        showStandardStreams = true
+    }
+}
+
+// Отдельный таск для запуска GUI из консоли: gradlew.bat runGui
+tasks.register<JavaExec>("runGui") {
+    group = "application"
+    description = "Запуск GUI-приложения (JavaFX)"
+    mainClass.set("com.example.lab3_kitpo.gui.GuiAppKt")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+--- END: build.gradle.kts ---
+
+--- FILE: settings.gradle.kts (4 lines) ---
+
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+rootProject.name = "lab4_kitpo"
+--- END: settings.gradle.kts ---
+
+--- FILE: gradle.properties (19 lines) ---
+
+kotlin.code.style=official
+
+# Кодировка вывода демона (кириллица в консоли отчётов).
+#
+# ВАЖНО (проверено экспериментально на этой машине):
+# тестовый воркер Gradle падает с "Could not find or load main class
+# worker.org.gradle.process.internal.worker.GradleWorkerMain", если в classpath
+# воркера есть не-ASCII путь. Здесь не-ASCII и путь проекта
+# (C:\Users\Руслан\IdeaProjects\lab4_kitpo), и GRADLE_USER_HOME
+# (C:\Users\Руслан\.gradle). Оба заменяются ASCII-путями через junction:
+#   C:\lab4_ascii   -> C:\Users\Руслан\IdeaProjects\lab4_kitpo
+#   C:\gradle-home  -> C:\Users\Руслан\.gradle
+# Запуск тестов и прочих gradle-задач: скрипт scripts\gradlew-ascii.cmd
+# (он выставляет GRADLE_USER_HOME=C:\gradle-home и работает из C:\lab4_ascii).
+#
+# -Dsun.jnu.encoding=UTF-8 и -Dfile.encoding=UTF-8 проблему НЕ лечат (проверено),
+# поэтому здесь только кодировка потоков вывода.
+org.gradle.jvmargs=-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8
+--- END: gradle.properties ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/gui/GuiApp.kt (345 lines) ---
+
+package com.example.lab3_kitpo.gui
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.persist.JsonSerializer
+import com.example.lab3_kitpo.persist.Serializer
+import com.example.lab3_kitpo.persist.TextSerializer
+import com.example.lab3_kitpo.types.Comparator
+import com.example.lab3_kitpo.types.UserFactory
+import com.example.lab3_kitpo.types.UserType
+import javafx.application.Application
+import javafx.collections.FXCollections
+import javafx.geometry.Insets
+import javafx.geometry.Pos
+import javafx.scene.Scene
+import javafx.scene.control.Button
+import javafx.scene.control.ComboBox
+import javafx.scene.control.Label
+import javafx.scene.control.ListView
+import javafx.scene.control.TextField
+import javafx.scene.control.ToggleButton
+import javafx.scene.layout.HBox
+import javafx.scene.layout.Priority
+import javafx.scene.layout.VBox
+import javafx.stage.FileChooser
+import javafx.stage.Stage
+
+/**
+ * GUI на JavaFX (программная разметка, без FXML).
+ *
+ * Окно повторяет структуру `hello-view.fxml` из lab1:
+ *
+ *   Строка 1: тип (ComboBox) + значение + «В конец» + «Найти»
+ *   Строка 2: индекс + «Вставить» + «Получить» + «Удалить»
+ *   Строка 3: «Сортировать» + формат TXT/JSON + «Сохранить» + «Загрузить» + «Очистить»
+ *   ListView — содержимое списка
+ *   Label    — строка состояния
+ *
+ * Вьюшка не знает о конкретных ТД: работает через `UserType<*>` и `Serializer<Any>`.
+ */
+class GuiApp : Application() {
+
+    // ==================== Состояние ====================
+
+    private var currentList = SinglyLinkedList<Any>()
+    private var currentPrototype: UserType<*>? = null
+    private var skipClearOnTypeChange = false
+    private var serializer: Serializer<Any> = TextSerializer()
+    private var fileExtension = ".txt"
+
+    private lateinit var primaryStage: Stage
+
+    // ==================== Контролы ====================
+
+    private val typeSelector = ComboBox<String>()
+    private val valueField = TextField()
+    private val indexField = TextField()
+    private val formatButton = ToggleButton("Формат: TXT")
+    private val listView = ListView<String>()
+    private val statusLabel = Label("Выберите тип данных и начните работу")
+
+    // ==================== Запуск ====================
+
+    override fun start(stage: Stage) {
+        primaryStage = stage
+
+        valueField.promptText = "{1, 5, 10} или текст"
+        indexField.promptText = "0"
+        indexField.prefWidth = 70.0
+        typeSelector.prefWidth = 140.0
+
+        val typeNames = UserFactory.getTypeNameList()
+        typeSelector.items = FXCollections.observableArrayList(typeNames)
+        if (typeNames.isNotEmpty()) {
+            typeSelector.value = typeNames.first()
+            onTypeChanged()
+        }
+
+        typeSelector.setOnAction { onTypeChanged() }
+        formatButton.setOnAction { onToggleFormat() }
+
+        stage.title = "lab3_kitpo — Односвязный список"
+        stage.scene = Scene(buildLayout(), 780.0, 560.0)
+        stage.show()
+    }
+
+    // ==================== Разметка ====================
+
+    private fun buildLayout(): VBox {
+        val row1 = HBox(
+            10.0,
+            Label("Тип:"), typeSelector,
+            Label("Значение:"), valueField,
+            button("В конец", ::onAddEnd, default = true),
+            button("Найти", ::onFind)
+        ).apply { alignment = Pos.CENTER_LEFT }
+        HBox.setHgrow(valueField, Priority.ALWAYS)
+
+        val row2 = HBox(
+            10.0,
+            Label("Индекс:"), indexField,
+            button("Вставить", ::onInsert),
+            button("Получить", ::onGet),
+            button("Удалить", ::onRemove)
+        ).apply { alignment = Pos.CENTER_LEFT }
+
+        val row3 = HBox(
+            10.0,
+            button("Сортировать", ::onSort),
+            formatButton,
+            button("Сохранить", ::onSave),
+            button("Загрузить", ::onLoad),
+            button("Очистить", ::onClear)
+        ).apply { alignment = Pos.CENTER_LEFT }
+
+        VBox.setVgrow(listView, Priority.ALWAYS)
+
+        return VBox(10.0, row1, row2, row3, listView, statusLabel).apply {
+            padding = Insets(15.0)
+        }
+    }
+
+    /** Кнопка с действием-ссылкой на метод. */
+    private fun button(text: String, action: () -> Unit, default: Boolean = false): Button =
+        Button(text).apply {
+            setOnAction { action() }
+            isDefaultButton = default
+        }
+
+    // ==================== Обработчики: тип и элементы ====================
+
+    private fun onTypeChanged() {
+        val name = typeSelector.value ?: return
+        val proto = UserFactory.getBuilderByName(name) ?: return
+        currentPrototype = proto
+
+        if (!skipClearOnTypeChange) {
+            currentList = SinglyLinkedList()
+        }
+        updateValuePrompt()
+        updateListView()
+        status("Тип: $name.  Элементов: ${currentList.size}")
+    }
+
+    private fun onAddEnd() {
+        val proto = checkPrototype() ?: return
+        try {
+            val item = proto.parseValue(valueField.text)
+            currentList.addToEnd(item)
+            updateListView()
+            status("Добавлено в конец: $item")
+            valueField.clear()
+        } catch (e: Exception) {
+            status("Ошибка ввода: ${e.message}")
+        }
+    }
+
+    private fun onInsert() {
+        val proto = checkPrototype() ?: return
+        try {
+            val index = parseIndex()
+            val item = proto.parseValue(valueField.text)
+            currentList.insert(index, item)
+            updateListView()
+            status("Вставлено [$index]: $item")
+            valueField.clear()
+        } catch (e: NumberFormatException) {
+            status("Ошибка: индекс — целое число")
+        } catch (e: Exception) {
+            status("Ошибка: ${e.message}")
+        }
+    }
+
+    private fun onGet() {
+        checkPrototype() ?: return
+        try {
+            val index = parseIndex()
+            val item = currentList.get(index)
+            status("Элемент [$index] = $item")
+            listView.selectionModel.select(index)
+        } catch (e: NumberFormatException) {
+            status("Ошибка: индекс — целое число")
+        } catch (e: Exception) {
+            status("Ошибка: ${e.message}")
+        }
+    }
+
+    private fun onRemove() {
+        checkPrototype() ?: return
+        try {
+            val index = parseIndex()
+            val removed = currentList.remove(index)
+            updateListView()
+            status("Удалён [$index]: $removed")
+        } catch (e: NumberFormatException) {
+            status("Ошибка: индекс — целое число")
+        } catch (e: Exception) {
+            status("Ошибка: ${e.message}")
+        }
+    }
+
+    // ==================== Обработчики: сортировка, поиск, файлы ====================
+
+    @Suppress("UNCHECKED_CAST")
+    private fun onSort() {
+        val proto = checkPrototype() ?: return
+        try {
+            val comp = proto.getTypeComparator() as Comparator<Any>
+            currentList.sort(comp)
+            updateListView()
+            status("Список отсортирован (in-place merge sort)")
+        } catch (e: Exception) {
+            status("Ошибка сортировки: ${e.message}")
+        }
+    }
+
+    private fun onFind() {
+        checkPrototype() ?: return
+        try {
+            val search = valueField.text
+            val found = currentList.firstThat { it.toString().contains(search) }
+            if (found != null) {
+                status("Найдено: $found")
+                val idx = currentList.toList().indexOf(found)
+                if (idx >= 0) listView.selectionModel.select(idx)
+            } else {
+                status("Не найдено: \"$search\"")
+            }
+        } catch (e: Exception) {
+            status("Ошибка поиска: ${e.message}")
+        }
+    }
+
+    private fun onToggleFormat() {
+        if (formatButton.isSelected) {
+            serializer = JsonSerializer()
+            fileExtension = ".json"
+            formatButton.text = "Формат: JSON"
+            status("Формат сериализации: JSON")
+        } else {
+            serializer = TextSerializer()
+            fileExtension = ".txt"
+            formatButton.text = "Формат: TXT"
+            status("Формат сериализации: TXT")
+        }
+    }
+
+    private fun onSave() {
+        val proto = checkPrototype() ?: return
+        try {
+            val chooser = FileChooser().apply {
+                title = "Сохранить список"
+                extensionFilters.add(extensionFilter(fileExtension))
+                initialFileName = "list_${proto.typeName()}$fileExtension"
+            }
+            val file = chooser.showSaveDialog(primaryStage) ?: return
+            serializer.save(proto, currentList, file.toPath())
+            status("Сохранено: ${file.name}")
+        } catch (e: Exception) {
+            status("Ошибка сохранения: ${e.message}")
+        }
+    }
+
+    private fun onLoad() {
+        checkPrototype() ?: return
+        try {
+            val chooser = FileChooser().apply {
+                title = "Загрузить список"
+                extensionFilters.add(extensionFilter(fileExtension))
+            }
+            val file = chooser.showOpenDialog(primaryStage) ?: return
+            val path = file.toPath()
+
+            // Формат загрузчика — по расширению файла
+            val isJson = path.toString().lowercase().endsWith(".json")
+            val loader: Serializer<Any> = if (isJson) JsonSerializer() else TextSerializer()
+
+            // Авто-переключение типа, если в файле другой ТД
+            val fileTypeName = loader.peekTypeName(path)
+            if (fileTypeName != null && fileTypeName != currentPrototype?.typeName()) {
+                skipClearOnTypeChange = true
+                typeSelector.value = fileTypeName
+                skipClearOnTypeChange = false
+            }
+
+            currentList = loader.load(path)
+
+            // Синхронизировать переключатель формата с загруженным файлом
+            serializer = if (isJson) JsonSerializer() else TextSerializer()
+            fileExtension = if (isJson) ".json" else ".txt"
+            formatButton.isSelected = isJson
+            formatButton.text = if (isJson) "Формат: JSON" else "Формат: TXT"
+
+            updateListView()
+            status("Загружено ${currentList.size} элементов из ${file.name}")
+        } catch (e: Exception) {
+            status("Ошибка загрузки: ${e.message}")
+        }
+    }
+
+    private fun onClear() {
+        currentList = SinglyLinkedList()
+        updateListView()
+        status("Список очищен")
+    }
+
+    // ==================== Служебные ====================
+
+    /** Проверяет, выбран ли тип; иначе пишет подсказку в статус. */
+    private fun checkPrototype(): UserType<*>? {
+        val proto = currentPrototype
+        if (proto == null) status("Сначала выберите тип данных")
+        return proto
+    }
+
+    private fun parseIndex(): Int = indexField.text.trim().toInt()
+
+    private fun updateListView() {
+        listView.items = FXCollections.observableArrayList(currentList.toList().map { it.toString() })
+    }
+
+    private fun updateValuePrompt() {
+        val proto = currentPrototype ?: return
+        valueField.promptText = when (proto.typeName()) {
+            "IntegerBitSet" -> "{1, 5, 10} или 1 5 10"
+            "String" -> "Введите текст"
+            else -> "Значение"
+        }
+    }
+
+    private fun extensionFilter(ext: String): FileChooser.ExtensionFilter =
+        if (ext == ".json") FileChooser.ExtensionFilter("JSON files (*.json)", "*.json")
+        else FileChooser.ExtensionFilter("Text files (*.txt)", "*.txt")
+
+    private fun status(message: String) {
+        statusLabel.text = message
+    }
+}
+
+/** Точка входа GUI: запускает JavaFX-приложение. */
+fun main() {
+    Application.launch(GuiApp::class.java)
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/gui/GuiApp.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt (217 lines) ---
+
+package com.example.lab3_kitpo.list
+
+import com.example.lab3_kitpo.types.Comparator
+
+/**
+ * Односвязный список, хранящий элементы произвольного типа (Layer 2).
+ *
+ * Элементы доступны только последовательно — «улица с односторонним движением».
+ * В отличие от lab1 (raw `Object`), список обобщён по `T : Any`:
+ * null-элементы невозможны по системе типов.
+ *
+ * Итераторы реализованы лямбдами (`forEach`, `firstThat`) — как в lab1,
+ * но без интерфейсов `DoWith` / `TestIt`.
+ */
+class SinglyLinkedList<T : Any> {
+
+    /** Узел списка: данные + ссылка на следующий узел (nullable — конец списка). */
+    class Node<T : Any>(var data: T, var next: Node<T>? = null)
+
+    private var head: Node<T>? = null
+    private var tail: Node<T>? = null
+    private var count: Int = 0
+
+    /** Количество элементов. */
+    val size: Int get() = count
+
+    /** Список пуст? */
+    val isEmpty: Boolean get() = count == 0
+
+    // ==================== Базовые операции ====================
+
+    /** Добавляет элемент в конец списка. O(1) — за счёт хвостового указателя. */
+    fun addToEnd(value: T) {
+        val node = Node(value)
+        val last = tail
+        if (last == null) {
+            head = node
+            tail = node
+        } else {
+            last.next = node
+            tail = node
+        }
+        count++
+    }
+
+    /** Возвращает элемент по логическому индексу (0 — первый). */
+    fun get(index: Int): T {
+        checkIndex(index)
+        var current = head!!
+        for (i in 0 until index) current = current.next!!
+        return current.data
+    }
+
+    /** Вставляет элемент по индексу (0 — перед первым, size — в конец). */
+    fun insert(index: Int, value: T) {
+        if (index < 0 || index > count)
+            throw IndexOutOfBoundsException("Индекс $index вне [0, $count]")
+        if (index == count) {
+            addToEnd(value)
+            return
+        }
+        val node = Node(value)
+        if (index == 0) {
+            node.next = head
+            head = node
+        } else {
+            var prev = head!!
+            for (i in 0 until index - 1) prev = prev.next!!
+            node.next = prev.next
+            prev.next = node
+        }
+        count++
+    }
+
+    /** Удаляет элемент по индексу и возвращает его. */
+    fun remove(index: Int): T {
+        checkIndex(index)
+        val removed: T
+        if (index == 0) {
+            val first = head!!
+            removed = first.data
+            head = first.next
+            if (head == null) tail = null
+        } else {
+            var prev = head!!
+            for (i in 0 until index - 1) prev = prev.next!!
+            val target = prev.next!!
+            removed = target.data
+            prev.next = target.next
+            if (prev.next == null) tail = prev
+        }
+        count--
+        return removed
+    }
+
+    // ==================== Итерация через функции ====================
+
+    /** Применяет действие к каждому элементу. */
+    fun forEach(action: (T) -> Unit) {
+        var current = head
+        while (current != null) {
+            action(current.data)
+            current = current.next
+        }
+    }
+
+    /** Возвращает первый элемент, удовлетворяющий предикату, или null. */
+    fun firstThat(predicate: (T) -> Boolean): T? {
+        var current = head
+        while (current != null) {
+            if (predicate(current.data)) return current.data
+            current = current.next
+        }
+        return null
+    }
+
+    // ==================== Сортировка ====================
+
+    /**
+     * Сортировка слиянием (merge sort) за O(n log n).
+     * Переставляет ссылки `next` между существующими узлами:
+     * новые узлы не создаются, данные не копируются.
+     * Мутирует текущий список (in-place) и обновляет `tail`.
+     */
+    fun sort(comp: Comparator<T>) {
+        if (head?.next == null) return
+        head = mergeSort(head, comp)
+        var last = head
+        while (last?.next != null) last = last.next
+        tail = last
+    }
+
+    /** Рекурсивно делит список пополам и сортирует каждую половину. */
+    private fun mergeSort(node: Node<T>?, comp: Comparator<T>): Node<T>? {
+        if (node?.next == null) return node
+        val middleNode = middle(node)
+        val rightStart = middleNode.next
+        middleNode.next = null // разрываем список на две половины
+        val leftSorted = mergeSort(node, comp)
+        val rightSorted = mergeSort(rightStart, comp)
+        return merge(leftSorted, rightSorted, comp)
+    }
+
+    /** Находит узел, на котором список делится пополам («черепаха и заяц»). */
+    private fun middle(node: Node<T>): Node<T> {
+        var slow = node
+        var fast: Node<T>? = node.next
+        while (fast != null && fast.next != null) {
+            slow = slow.next!!
+            fast = fast.next!!.next
+        }
+        return slow
+    }
+
+    /**
+     * Сливает два отсортированных подсписка, перецепляя `next`.
+     * Вместо dummy-узла из lab1 (там в данных допускался `null`)
+     * здесь собираются `resultHead` / `resultTail`.
+     */
+    private fun merge(leftNode: Node<T>?, rightNode: Node<T>?, comp: Comparator<T>): Node<T>? {
+        var left = leftNode
+        var right = rightNode
+        var resultHead: Node<T>? = null
+        var resultTail: Node<T>? = null
+
+        fun append(node: Node<T>) {
+            val last = resultTail
+            if (last == null) resultHead = node else last.next = node
+            resultTail = node
+        }
+
+        while (left != null && right != null) {
+            if (comp.compare(left.data, right.data) <= 0) {
+                val next = left
+                left = left.next
+                append(next)
+            } else {
+                val next = right
+                right = right.next
+                append(next)
+            }
+        }
+
+        // Остаток дописывается цепочкой как есть — он уже заканчивается null
+        val rest = left ?: right
+        if (rest != null) append(rest)
+
+        return resultHead
+    }
+
+    // ==================== Вспомогательные ====================
+
+    /** Возвращает элементы в виде неизменяемого списка. */
+    fun toList(): List<T> {
+        val result = ArrayList<T>(count)
+        forEach { result.add(it) }
+        return result
+    }
+
+    override fun toString(): String {
+        val sb = StringBuilder("[")
+        var current = head
+        while (current != null) {
+            sb.append(current.data)
+            if (current.next != null) sb.append(", ")
+            current = current.next
+        }
+        sb.append("]")
+        return sb.toString()
+    }
+
+    private fun checkIndex(index: Int) {
+        if (index < 0 || index >= count)
+            throw IndexOutOfBoundsException("Индекс $index вне [0, $count)")
+    }
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/persist/JsonSerializer.kt (67 lines) ---
+
+package com.example.lab3_kitpo.persist
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.types.UserFactory
+import com.example.lab3_kitpo.types.UserType
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * JSON-сериализация/десериализация структуры данных.
+ *
+ * Формат файла (pretty-printed JSON):
+ * ```json
+ * {
+ *   "typeName": "IntegerBitSet",
+ *   "elements": ["{1, 5, 10}", "{3, 7}"]
+ * }
+ * ```
+ *
+ * Элементы хранятся как результат `toString()`, что не привязывает
+ * формат к внутреннему устройству конкретного типа: при загрузке
+ * они восстанавливаются через `parseValue()`.
+ */
+class JsonSerializer<T : Any> : Serializer<T> {
+
+    private companion object {
+        const val KEY_TYPE = "typeName"
+        const val KEY_ELEMENTS = "elements"
+    }
+
+    override fun save(typePrototype: UserType<*>, list: SinglyLinkedList<T>, path: Path) {
+        val root = JSONObject()
+        root.put(KEY_TYPE, typePrototype.typeName())
+
+        val elements = JSONArray()
+        list.forEach { elements.put(it.toString()) }
+        root.put(KEY_ELEMENTS, elements)
+
+        Files.writeString(path, root.toString(2), StandardCharsets.UTF_8)
+    }
+
+    override fun peekTypeName(path: Path): String? {
+        val root = JSONObject(Files.readString(path, StandardCharsets.UTF_8))
+        return root.optString(KEY_TYPE, "").takeIf { it.isNotEmpty() }
+    }
+
+    override fun load(path: Path): SinglyLinkedList<T> {
+        val root = JSONObject(Files.readString(path, StandardCharsets.UTF_8))
+
+        val typeName = root.getString(KEY_TYPE)
+        val proto = UserFactory.getBuilderByName(typeName)
+            ?: throw IOException("Неизвестный тип: \"$typeName\"")
+
+        val elements = root.getJSONArray(KEY_ELEMENTS)
+        val list = SinglyLinkedList<T>()
+        for (i in 0 until elements.length()) {
+            @Suppress("UNCHECKED_CAST")
+            list.addToEnd(proto.parseValue(elements.getString(i)) as T)
+        }
+        return list
+    }
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/persist/JsonSerializer.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/persist/Serializer.kt (29 lines) ---
+
+package com.example.lab3_kitpo.persist
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.types.UserType
+import java.nio.file.Path
+
+/**
+ * Абстракция сериализатора структуры данных.
+ *
+ * Позволяет подменять формат хранения (текст, JSON и т.д.)
+ * без изменений в GUI и демонстрационном main.
+ *
+ * Отличие от lab1: фабрика типов больше не передаётся параметром —
+ * используется синглтон [com.example.lab3_kitpo.types.UserFactory].
+ *
+ * @param T тип элементов списка
+ */
+interface Serializer<T : Any> {
+
+    /** Сохраняет список в файл; [typePrototype] нужен для записи имени типа. */
+    fun save(typePrototype: UserType<*>, list: SinglyLinkedList<T>, path: Path)
+
+    /** Читает только имя типа из файла, не загружая данные (null — если не определено). */
+    fun peekTypeName(path: Path): String?
+
+    /** Загружает список из файла; прототип берётся из фабрики по имени типа. */
+    fun load(path: Path): SinglyLinkedList<T>
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/persist/Serializer.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/persist/TextSerializer.kt (58 lines) ---
+
+package com.example.lab3_kitpo.persist
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.types.UserFactory
+import com.example.lab3_kitpo.types.UserType
+import java.io.IOException
+import java.io.PrintWriter
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * Текстовая сериализация/десериализация структуры данных.
+ *
+ * Формат файла:
+ * ```
+ * строка 1:  имя типа (например, "IntegerBitSet")
+ * строка 2+: toString() каждого элемента списка
+ * ```
+ *
+ * Отличие от lab1: `use { }` вместо try/finally — потоки закрываются
+ * автоматически; checked-исключений в Kotlin нет.
+ */
+class TextSerializer<T : Any> : Serializer<T> {
+
+    override fun save(typePrototype: UserType<*>, list: SinglyLinkedList<T>, path: Path) {
+        Files.newBufferedWriter(path, StandardCharsets.UTF_8).use { out ->
+            val writer = PrintWriter(out)
+            writer.println(typePrototype.typeName())
+            list.forEach { writer.println(it.toString()) }
+            writer.flush()
+        }
+    }
+
+    override fun peekTypeName(path: Path): String? =
+        Files.newBufferedReader(path, StandardCharsets.UTF_8).use { reader ->
+            reader.readLine()?.trim()?.takeIf { it.isNotEmpty() }
+        }
+
+    override fun load(path: Path): SinglyLinkedList<T> =
+        Files.newBufferedReader(path, StandardCharsets.UTF_8).use { reader ->
+            val typeName = reader.readLine()
+            if (typeName.isNullOrBlank()) {
+                throw IOException("Файл пуст или не содержит имени типа: $path")
+            }
+            val proto = UserFactory.getBuilderByName(typeName.trim())
+                ?: throw IOException("Неизвестный тип: \"${typeName.trim()}\"")
+
+            val list = SinglyLinkedList<T>()
+            while (true) {
+                val line = reader.readLine() ?: break
+                @Suppress("UNCHECKED_CAST")
+                list.addToEnd(proto.parseValue(line) as T)
+            }
+            list
+        }
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/persist/TextSerializer.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/types/Comparator.kt (13 lines) ---
+
+package com.example.lab3_kitpo.types
+
+/**
+ * Компаратор — SAM-интерфейс (порт `interface Comparator` из lab1).
+ *
+ * Отличие от lab1: интерфейс обобщён по типу элемента, поэтому
+ * реализации не кастуют `Object` вручную. Благодаря `fun interface`
+ * компаратор можно задавать лямбдой: `Comparator { a, b -> ... }`.
+ */
+fun interface Comparator<T> {
+    fun compare(a: T, b: T): Int
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/types/Comparator.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/types/impl/IntegerBitSet.kt (117 lines) ---
+
+package com.example.lab3_kitpo.types.impl
+
+import com.example.lab3_kitpo.types.Comparator
+import com.example.lab3_kitpo.types.UserType
+import java.io.InputStreamReader
+import java.util.BitSet
+
+/**
+ * Множество целых неотрицательных чисел, представленное битовым массивом (вариант 10).
+ * i-й разряд 1/0 — наличие/отсутствие числа i в множестве.
+ *
+ * Операции: объединение, пересечение, разность, добавление, проверка вхождения.
+ * Сравнение — по мощности (cardinality).
+ *
+ * Внутреннее хранилище — `java.util.BitSet` (тот же, что в lab1).
+ * Конструктор клонирует переданный BitSet, чтобы не было алиасинга.
+ */
+class IntegerBitSet(rawBits: BitSet = BitSet()) : UserType<IntegerBitSet> {
+
+    private val bits: BitSet = rawBits.clone() as BitSet
+
+    // ==================== Операции множества ====================
+
+    /** Добавляет элемент в множество. */
+    fun add(value: Int) {
+        require(value >= 0) { "Отрицательные числа не поддерживаются: $value" }
+        bits.set(value)
+    }
+
+    /** Проверяет, входит ли число в множество. */
+    fun contains(value: Int): Boolean {
+        require(value >= 0) { "Отрицательные числа не поддерживаются: $value" }
+        return bits.get(value)
+    }
+
+    /** Объединение: this = this ∪ other. */
+    fun union(other: IntegerBitSet) {
+        bits.or(other.bits)
+    }
+
+    /** Пересечение: this = this ∩ other. */
+    fun intersection(other: IntegerBitSet) {
+        bits.and(other.bits)
+    }
+
+    /** Разность: this = this \ other. */
+    fun difference(other: IntegerBitSet) {
+        bits.andNot(other.bits)
+    }
+
+    /** Мощность множества (количество элементов). */
+    fun cardinality(): Int = bits.cardinality()
+
+    // ==================== Реализация UserType ====================
+
+    override fun typeName(): String = "IntegerBitSet"
+
+    override fun create(): IntegerBitSet = IntegerBitSet()
+
+    override fun copy(): IntegerBitSet = IntegerBitSet(bits)
+
+    override fun readValue(input: InputStreamReader): IntegerBitSet {
+        val sb = StringBuilder()
+        var c = input.read()
+        while (c != -1 && c != '\n'.code) {
+            if (c != '\r'.code) sb.append(c.toChar())
+            c = input.read()
+        }
+        return parseValue(sb.toString())
+    }
+
+    /**
+     * Парсит строку вида "{1, 3, 5}", "1, 3, 5", "1 3 5" или "{}".
+     * Разделители — запятые и/или пробелы. Фигурные скобки необязательны.
+     */
+    override fun parseValue(ss: String): IntegerBitSet {
+        val result = IntegerBitSet()
+        if (ss.isBlank()) return result
+
+        var cleaned = ss.trim()
+        if (cleaned.startsWith("{")) cleaned = cleaned.substring(1)
+        if (cleaned.endsWith("}")) cleaned = cleaned.substring(0, cleaned.length - 1)
+        if (cleaned.isBlank()) return result
+
+        cleaned.split(Regex("[,\\s]+")).forEach { part ->
+            if (part.isNotBlank()) result.add(part.trim().toInt())
+        }
+        return result
+    }
+
+    /** Компаратор — по мощности множества (cardinality). */
+    override fun getTypeComparator(): Comparator<IntegerBitSet> =
+        Comparator { a, b -> a.cardinality().compareTo(b.cardinality()) }
+
+    // ==================== Отображение ====================
+
+    /** Формат: "{1, 3, 5}" или "{}" для пустого. Используется и для сериализации. */
+    override fun toString(): String {
+        val sb = StringBuilder("{")
+        var first = true
+        var i = bits.nextSetBit(0)
+        while (i >= 0) {
+            if (!first) sb.append(", ")
+            sb.append(i)
+            first = false
+            i = bits.nextSetBit(i + 1)
+        }
+        sb.append("}")
+        return sb.toString()
+    }
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is IntegerBitSet && bits == other.bits)
+
+    override fun hashCode(): Int = bits.hashCode()
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/types/impl/IntegerBitSet.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/types/impl/StringType.kt (60 lines) ---
+
+package com.example.lab3_kitpo.types.impl
+
+import com.example.lab3_kitpo.types.Comparator
+import com.example.lab3_kitpo.types.UserType
+import java.io.InputStreamReader
+
+/**
+ * Обёртка над строкой — простейший хранимый тип для демонстрации
+ * работы структуры данных с произвольным типом.
+ * Сравнение — лексикографическое (`String.compareTo`).
+ *
+ * В отличие от lab1, поле `value` не может быть `null`:
+ * null-safety обеспечена системой типов Kotlin.
+ */
+class StringType(private var value: String = "") : UserType<StringType> {
+
+    // ==================== Операции ====================
+
+    fun getValue(): String = value
+
+    fun setValue(v: String) {
+        value = v
+    }
+
+    // ==================== Реализация UserType ====================
+
+    override fun typeName(): String = "String"
+
+    override fun create(): StringType = StringType("")
+
+    override fun copy(): StringType = StringType(value)
+
+    override fun readValue(input: InputStreamReader): StringType {
+        val sb = StringBuilder()
+        var c = input.read()
+        while (c != -1 && c != '\n'.code) {
+            if (c != '\r'.code) sb.append(c.toChar())
+            c = input.read()
+        }
+        return parseValue(sb.toString())
+    }
+
+    /** Строка берётся как есть — без разбора форматов. */
+    override fun parseValue(ss: String): StringType = StringType(ss)
+
+    /** Компаратор — лексикографическое сравнение строк. */
+    override fun getTypeComparator(): Comparator<StringType> =
+        Comparator { a, b -> a.value.compareTo(b.value) }
+
+    // ==================== Отображение ====================
+
+    /** Возвращает содержимое строки как есть. */
+    override fun toString(): String = value
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is StringType && value == other.value)
+
+    override fun hashCode(): Int = value.hashCode()
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/types/impl/StringType.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/types/UserFactory.kt (36 lines) ---
+
+package com.example.lab3_kitpo.types
+
+import com.example.lab3_kitpo.types.impl.IntegerBitSet
+import com.example.lab3_kitpo.types.impl.StringType
+
+/**
+ * Фабрика хранимых типов данных (Layer 1).
+ *
+ * Хранит зарегистрированные прототипы [UserType] по имени типа.
+ * Для добавления нового ТД достаточно создать класс, реализующий [UserType],
+ * и добавить его экземпляр через [register] — никакие другие изменения не нужны.
+ *
+ * Отличие от lab1: `object` вместо класса со статическим поведением,
+ * и `UserType<*>` (star-projection) вместо сырого типа.
+ */
+object UserFactory {
+
+    private val prototypes = LinkedHashMap<String, UserType<*>>()
+
+    init {
+        register(IntegerBitSet())
+        register(StringType())
+    }
+
+    /** Регистрирует прототип нового хранимого типа. */
+    fun register(type: UserType<*>) {
+        prototypes[type.typeName()] = type
+    }
+
+    /** Возвращает список имён зарегистрированных типов (для выпадающего списка в GUI). */
+    fun getTypeNameList(): List<String> = prototypes.keys.toList()
+
+    /** Возвращает прототип-строитель по имени типа (null — если тип не зарегистрирован). */
+    fun getBuilderByName(name: String): UserType<*>? = prototypes[name]
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/types/UserFactory.kt ---
+
+--- FILE: src/main/kotlin/com/example/lab3_kitpo/types/UserType.kt (39 lines) ---
+
+package com.example.lab3_kitpo.types
+
+import java.io.InputStreamReader
+
+/**
+ * Прототип хранимого типа данных (Layer 1).
+ *
+ * Отличие от lab1 (`interface UserType`, работавший с `Object`):
+ * интерфейс обобщён по типу `T`, поэтому `create()` / `copy()` / `parseValue()`
+ * возвращают конкретный тип без кастов на стороне вызывающего кода.
+ *
+ * `clone()` из lab1 переименован в [copy]: в Kotlin `clone()` наследуется
+ * из `Any` как `protected`, и объявление публичного `clone()` создаёт конфликт.
+ */
+interface UserType<T : Any> {
+
+    /** Имя типа — ключ в фабрике и в сериализации. */
+    fun typeName(): String
+
+    /** Создаёт новый пустой экземпляр. */
+    fun create(): T
+
+    /** Создаёт копию текущего экземпляра. */
+    fun copy(): T
+
+    /**
+     * Читает одно значение из потока (посимвольно до '\n').
+     * Посимвольное чтение — чтобы не «съесть» данные следующих строк
+     * при повторных вызовах на одном потоке.
+     */
+    fun readValue(input: InputStreamReader): T
+
+    /** Парсит строковое представление значения. */
+    fun parseValue(ss: String): T
+
+    /** Возвращает компаратор для этого типа. */
+    fun getTypeComparator(): Comparator<T>
+}
+--- END: src/main/kotlin/com/example/lab3_kitpo/types/UserType.kt ---
+
+--- FILE: src/main/kotlin/MainDemo.kt (195 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.persist.TextSerializer
+import com.example.lab3_kitpo.types.Comparator
+import com.example.lab3_kitpo.types.UserFactory
+import com.example.lab3_kitpo.types.UserType
+import com.example.lab3_kitpo.types.impl.IntegerBitSet
+import java.nio.file.Path
+
+/**
+ * Л.р.3. Kotlin. Разработка класса структуры данных.
+ *
+ * Консольная демонстрация: один и тот же сценарий операций прогоняется
+ * для каждого типа из [UserFactory], затем отдельно демонстрируются
+ * операции множества (вариант ТД 10).
+ */
+fun main() {
+    for (typeName in UserFactory.getTypeNameList()) {
+        println()
+        println("============================================")
+        println("  Тип: $typeName")
+        println("============================================")
+        UserFactory.getBuilderByName(typeName)?.let { testType(it) }
+    }
+
+    testSetOperations()
+}
+
+/**
+ * Единый сценарий тестирования для произвольного типа:
+ * addToEnd → insert → get → remove → forEach → sort → firstThat → save → load → toString.
+ */
+@Suppress("UNCHECKED_CAST")
+private fun testType(proto: UserType<*>) {
+    val serializer = TextSerializer<Any>()
+    val list = SinglyLinkedList<Any>()
+
+    // 1. addToEnd
+    val initial = getInitial(proto)
+    println()
+    println("[1] addToEnd x ${initial.size}")
+    initial.forEach { list.addToEnd(proto.parseValue(it)) }
+    printList(list)
+
+    // 2. insert
+    val insertHead = getInsertHead(proto)
+    println()
+    println("[2] insert(0, $insertHead)")
+    list.insert(0, proto.parseValue(insertHead))
+    printList(list)
+
+    val insertMid = getInsertMid(proto)
+    println()
+    println("[2] insert(2, $insertMid)")
+    list.insert(2, proto.parseValue(insertMid))
+    printList(list)
+
+    // 3. get
+    println()
+    println("[3] get(0) = ${list.get(0)}")
+    println("[3] get(2) = ${list.get(2)}")
+    println("[3] get(последний) = ${list.get(list.size - 1)}")
+
+    // 4. remove
+    println()
+    println("[4] remove(0)")
+    println("    удалён: ${list.remove(0)}")
+    printList(list)
+
+    // 5. forEach
+    println()
+    println("[5] forEach:")
+    list.forEach { println("    -> $it") }
+
+    // 6. sort (компаратор получаем у прототипа и передаём в СД)
+    println()
+    println("[6] sort — по компаратору типа:")
+    val comp = proto.getTypeComparator() as Comparator<Any>
+    list.sort(comp)
+    printList(list)
+
+    // 7. firstThat
+    println()
+    println("[7] firstThat(toString().length > 5):")
+    println("    найдено: ${list.firstThat { it.toString().length > 5 } ?: "<ничего>"}")
+
+    // 8. save
+    val file = Path.of("demo_${proto.typeName()}.txt")
+    println()
+    println("[8] save -> ${file.toAbsolutePath()}")
+    val saved = try {
+        serializer.save(proto, list, file)
+        println("    OK")
+        true
+    } catch (e: Exception) {
+        println("    ОШИБКА: ${e.message}")
+        false
+    }
+
+    if (saved) {
+        // 9. load
+        println()
+        println("[9] load <- $file")
+        try {
+            val loaded = serializer.load(file)
+            println("    загружено ${loaded.size} элементов:")
+            loaded.forEach { println("    -> $it") }
+        } catch (e: Exception) {
+            println("    ОШИБКА: ${e.message}")
+        }
+
+        // 10. Итоговый toString
+        println()
+        println("[10] итоговый toString: $list")
+    }
+}
+
+/**
+ * Демонстрация операций множества (вариант ТД 10).
+ *
+ * Это операции уровня ТД — вызываются на самих элементах, а не на списке;
+ * СД об операциях множеств ничего не знает.
+ * union / intersection / difference мутируют объект-получатель
+ * (this = this ∪ other), поэтому для каждого вычисления берётся [IntegerBitSet.copy].
+ */
+private fun testSetOperations() {
+    println()
+    println("============================================")
+    println("  Операции множества (IntegerBitSet)")
+    println("============================================")
+
+    val a = IntegerBitSet().parseValue("{1, 5, 10}")
+    val b = IntegerBitSet().parseValue("{5, 10, 20}")
+
+    println()
+    println("A = $a   (мощность ${a.cardinality()})")
+    println("B = $b   (мощность ${b.cardinality()})")
+
+    println()
+    println("[1] union: A ∪ B")
+    val u = a.copy(); u.union(b)
+    println("    $a ∪ $b = $u")
+
+    println()
+    println("[2] intersection: A ∩ B")
+    val i = a.copy(); i.intersection(b)
+    println("    $a ∩ $b = $i")
+
+    println()
+    println("[3] difference: A \\ B")
+    val d = a.copy(); d.difference(b)
+    println("    $a \\ $b = $d")
+
+    println()
+    println("[4] add / contains:")
+    println("    A.contains(5) = ${a.contains(5)}")
+    println("    A.contains(7) = ${a.contains(7)}")
+    a.add(7)
+    println("    A.add(7) -> A = $a")
+
+    println()
+    println("[5] состояние после операций:")
+    println("    A = $a   (мощность ${a.cardinality()})")
+    println("    B = $b   (мощность ${b.cardinality()})")
+}
+
+// ==================== Вспомогательные ====================
+
+/** Печать размера и содержимого списка. */
+private fun printList(list: SinglyLinkedList<Any>) {
+    println("    (${list.size}) $list")
+}
+
+// ====== Тестовые данные по типам ======
+
+private fun getInitial(proto: UserType<*>): List<String> = when (proto.typeName()) {
+    "IntegerBitSet" -> listOf("{1, 5, 10}", "{3, 7}", "{2}", "{0, 4, 8, 12}", "{6}")
+    "String" -> listOf("banana", "apple", "cherry", "date", "elderberry")
+    else -> listOf("a", "b", "c", "d", "e")
+}
+
+private fun getInsertHead(proto: UserType<*>): String = when (proto.typeName()) {
+    "IntegerBitSet" -> "{99}"
+    "String" -> "zzz"
+    else -> "x"
+}
+
+private fun getInsertMid(proto: UserType<*>): String = when (proto.typeName()) {
+    "IntegerBitSet" -> "{42}"
+    "String" -> "mmm"
+    else -> "y"
+}
+--- END: src/main/kotlin/MainDemo.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/FunctionalSortTest.kt (154 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.support.IntValue
+import com.example.lab3_kitpo.support.PrintResult
+import com.example.lab3_kitpo.support.assertSameContent
+import com.example.lab3_kitpo.support.assertSorted
+import com.example.lab3_kitpo.support.ints
+import com.example.lab3_kitpo.support.linkedListOf
+import com.example.lab3_kitpo.support.strings
+import com.example.lab3_kitpo.types.impl.IntegerBitSet
+import com.example.lab3_kitpo.types.impl.StringType
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import java.util.Random
+
+/**
+ * Батч 3. Функциональное тестирование метода сортировки.
+ *
+ * Функциональное свойство (назначение алгоритма): после сортировки элементы
+ * не убывают по компаратору, состав и размер списка не меняются.
+ *
+ * Тестируемые свойства и границы определены по:
+ *  - свойствам данных: пусто, один, два, все равные, много повторов, экстремумы
+ *    в начале/середине/конце, несколько совпадающих экстремумов, отрицательные значения;
+ *  - назначению алгоритма: прямой/обратный/произвольный порядок, длины 2^k и 2^k-1;
+ *  - возможным ошибкам программирования: инверсия сравнения, потеря половины,
+ *    потеря остатка при слиянии, несортированный результат.
+ */
+@ExtendWith(PrintResult::class)
+@Tag("functional")
+@DisplayName("Батч 3. Функциональное тестирование: свойства и границы")
+class FunctionalSortTest {
+
+    // ==================== 10 обязательных тестовых случаев ====================
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("requiredCases")
+    @DisplayName("обязательный тестовый случай")
+    fun requiredCase(name: String, input: List<Int>, expected: List<Int>) {
+        val list = ints(*input.toIntArray())
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(expected, list)
+        assertSameContent(input, list)
+    }
+
+    // ==================== Граничные значения ====================
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("boundaryCases")
+    @DisplayName("граничное значение")
+    fun boundaryCase(name: String, input: List<Int>, expected: List<Int>) {
+        val list = ints(*input.toIntArray())
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(expected, list)
+    }
+
+    @Test
+    @DisplayName("свойство: 200 случайных наборов сортируются как IntArray.sorted (seed фиксирован)")
+    fun randomListsMatchStandardSort() {
+        val random = Random(20261214L)
+        repeat(200) { iteration ->
+            val n = random.nextInt(0, 41)
+            val values = IntArray(n) { random.nextInt(-50, 51) }
+            val list = ints(*values)
+            list.sort(IntValue.COMPARATOR)
+            assertSorted(values.sorted().toList(), list)
+            assertSameContent(values.toList(), list)
+        }
+    }
+
+    // ==================== Независимость структуры данных от типа ====================
+
+    @Test
+    @DisplayName("StringType: лексикографический порядок")
+    fun stringTypeSorted() {
+        val list = strings("banana", "apple", "cherry", "date", "elderberry")
+        list.sort(StringType("").getTypeComparator())
+        assertSorted(listOf("apple", "banana", "cherry", "date", "elderberry"), list)
+    }
+
+    @Test
+    @DisplayName("StringType: строки с общим префиксом и повторами")
+    fun stringTypePrefixesAndDuplicates() {
+        val list = strings("item10", "item2", "item1", "item2", "item10")
+        list.sort(StringType("").getTypeComparator())
+        assertSorted(listOf("item1", "item10", "item10", "item2", "item2"), list)
+    }
+
+    @Test
+    @DisplayName("IntegerBitSet: порядок по мощности множества")
+    fun integerBitSetSortedByCardinality() {
+        val small = IntegerBitSet().parseValue("{2}")          // мощность 1
+        val middle = IntegerBitSet().parseValue("{3, 7}")      // мощность 2
+        val big = IntegerBitSet().parseValue("{1, 5, 10}")     // мощность 3
+
+        val list = linkedListOf(big, small, middle)
+        list.sort(IntegerBitSet().getTypeComparator())
+        assertSorted(listOf(small, middle, big), list)
+    }
+
+    @Test
+    @DisplayName("IntegerBitSet: множества равной мощности сохраняют состав")
+    fun integerBitSetEqualCardinality() {
+        val a = IntegerBitSet().parseValue("{0}")
+        val b = IntegerBitSet().parseValue("{1}")
+        val c = IntegerBitSet().parseValue("{2}")
+
+        val list = linkedListOf(a, b, c)
+        list.sort(IntegerBitSet().getTypeComparator())
+        assertSameContent(listOf("{0}", "{1}", "{2}"), list)
+    }
+
+    companion object {
+
+        /** Десять обязательных тестовых случаев из задания л.р.4. */
+        @JvmStatic
+        fun requiredCases(): List<Arguments> = listOf(
+            case("1. одинаковые значения", listOf(5, 5, 5, 5, 5), listOf(5, 5, 5, 5, 5)),
+            case("2. исходный набор неупорядочен", listOf(3, 1, 4, 1, 5, 9, 2, 6), listOf(1, 1, 2, 3, 4, 5, 6, 9)),
+            case("3. упорядочен в прямом порядке", listOf(1, 2, 3, 4, 5), listOf(1, 2, 3, 4, 5)),
+            case("4. упорядочен в обратном порядке", listOf(5, 4, 3, 2, 1), listOf(1, 2, 3, 4, 5)),
+            case("5. повторяющиеся элементы", listOf(2, 1, 2, 1, 2), listOf(1, 1, 2, 2, 2)),
+            case("6. несколько групп повторов", listOf(3, 3, 1, 1, 2, 2), listOf(1, 1, 2, 2, 3, 3)),
+            case("7. экстремум в середине", listOf(2, 3, 9, 1, 2), listOf(1, 2, 2, 3, 9)),
+            case("8. экстремум в начале", listOf(9, 1, 2, 3), listOf(1, 2, 3, 9)),
+            case("9. экстремум в конце", listOf(1, 2, 3, 9), listOf(1, 2, 3, 9)),
+            case("10. несколько совпадающих экстремумов", listOf(9, 1, 9, 2, 9), listOf(1, 2, 9, 9, 9)),
+        )
+
+        /** Граничные значения по размерности, повторам и диапазону значений. */
+        @JvmStatic
+        fun boundaryCases(): List<Arguments> = listOf(
+            case("пустой набор", emptyList(), emptyList()),
+            case("один элемент", listOf(42), listOf(42)),
+            case("два элемента", listOf(2, 1), listOf(1, 2)),
+            case("длина 2^k - 1 = 7", listOf(7, 6, 5, 4, 3, 2, 1), (1..7).toList()),
+            case("длина 2^k = 8", listOf(8, 1, 7, 2, 6, 3, 5, 4), (1..8).toList()),
+            case("длина 2^k + 1 = 9", listOf(9, 1, 8, 2, 7, 3, 6, 4, 5), (1..9).toList()),
+            case("повторы в начале", listOf(1, 1, 1, 2, 3), listOf(1, 1, 1, 2, 3)),
+            case("повторы в конце", listOf(1, 2, 3, 3, 3), listOf(1, 2, 3, 3, 3)),
+            case("отрицательные значения", listOf(-3, 0, -10, 5, -1), listOf(-10, -3, -1, 0, 5)),
+            case("границы диапазона Int", listOf(Int.MAX_VALUE, Int.MIN_VALUE, 0), listOf(Int.MIN_VALUE, 0, Int.MAX_VALUE)),
+        )
+
+        private fun case(name: String, input: List<Int>, expected: List<Int>): Arguments =
+            Arguments.of(name, input, expected)
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/FunctionalSortTest.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/GreyBoxSortTest.kt (148 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.support.CountingComparator
+import com.example.lab3_kitpo.support.IntValue
+import com.example.lab3_kitpo.support.PrintResult
+import com.example.lab3_kitpo.support.assertSorted
+import com.example.lab3_kitpo.support.fingerprint
+import com.example.lab3_kitpo.support.ints
+import com.example.lab3_kitpo.support.linkedListOf
+import com.example.lab3_kitpo.types.impl.IntegerBitSet
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import kotlin.math.log2
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Батч 4. Тестирование полупрозрачного ящика.
+ *
+ * Дополнительные свойства получены чтением кода SinglyLinkedList.sort/merge:
+ *
+ *  1. Слияние сравнивает `comp.compare(left, right) <= 0`, значит сортировка УСТОЙЧИВА:
+ *     равные по компаратору элементы сохраняют исходный относительный порядок
+ *     (следствие: `<=` вместо `<` и порядок аргументов именно (левый, правый)).
+ *  2. `sort` после перестановки ссылок заново вычисляет `tail` (цикл while в конце sort),
+ *     иначе `addToEnd` перестал бы добавлять в конец.
+ *  3. Сортировка выполняется на существующих узлах: объекты данных не подменяются.
+ *  4. `sort` идемпотентна: повторный вызов не меняет порядок.
+ *  5. Число обращений к компаратору растет как n*log2(n) — программный счетчик трудоемкости.
+ */
+@ExtendWith(PrintResult::class)
+@Tag("greybox")
+@DisplayName("Батч 4. Полупрозрачный ящик: свойства реализации")
+class GreyBoxSortTest {
+
+    @Test
+    @DisplayName("устойчивость: равные IntValue сохраняют относительный порядок")
+    fun stabilityWithEqualIntValues() {
+        val first = IntValue(1)
+        val second = IntValue(1)
+        val third = IntValue(1)
+
+        val list = linkedListOf(first, IntValue(5), second, IntValue(3), third)
+        list.sort(IntValue.COMPARATOR)
+
+        val result = list.toList()
+        assertSorted(listOf(1, 1, 1, 3, 5), list)
+
+        val posFirst = result.indexOfFirst { it === first }
+        val posSecond = result.indexOfFirst { it === second }
+        val posThird = result.indexOfFirst { it === third }
+        println("    позиции равных элементов: $posFirst, $posSecond, $posThird")
+        assertTrue(posFirst < posSecond && posSecond < posThird,
+            "Устойчивость нарушена: $posFirst, $posSecond, $posThird")
+    }
+
+    @Test
+    @DisplayName("устойчивость: множества равной мощности остаются в исходном порядке")
+    fun stabilityWithEqualCardinality() {
+        val s0 = IntegerBitSet().parseValue("{0}")
+        val s1 = IntegerBitSet().parseValue("{1}")
+        val s2 = IntegerBitSet().parseValue("{2}")
+
+        val list = linkedListOf(s0, s1, s2)
+        list.sort(IntegerBitSet().getTypeComparator())
+
+        assertEquals(listOf("{0}", "{1}", "{2}"), fingerprint(list),
+            "Множества равной мощности переставлены — устойчивость нарушена")
+    }
+
+    @Test
+    @DisplayName("после сортировки tail указывает на последний элемент")
+    fun tailUpdatedAfterSort() {
+        val list = ints(5, 4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        val sizeBefore = list.size
+
+        list.addToEnd(IntValue(100))
+
+        assertEquals(sizeBefore + 1, list.size, "Размер не увеличился")
+        assertSorted(listOf(1, 2, 3, 4, 5, 100), list)
+    }
+
+    @Test
+    @DisplayName("идемпотентность: повторная сортировка не меняет порядок")
+    fun idempotent() {
+        val list = ints(9, 2, 7, 2, 5, 1, 8)
+        list.sort(IntValue.COMPARATOR)
+        val afterFirst = fingerprint(list)
+        list.sort(IntValue.COMPARATOR)
+        val afterSecond = fingerprint(list)
+        assertEquals(afterFirst, afterSecond, "Повторная сортировка изменила порядок")
+    }
+
+    @Test
+    @DisplayName("объекты данных не подменяются и не создаются заново")
+    fun dataObjectsAreNotReplaced() {
+        val values = IntArray(17) { 17 - it }
+        val list = ints(*values)
+        val before = list.toList().map { System.identityHashCode(it) }.sorted()
+
+        list.sort(IntValue.COMPARATOR)
+
+        val after = list.toList().map { System.identityHashCode(it) }.sorted()
+        assertEquals(before, after, "Набор объектов данных изменился: узлы пересозданы")
+        assertEquals(values.size, list.size)
+    }
+
+    @Test
+    @DisplayName("счетчик сравнений: n=1024 укладывается в n*log2(n), а не в n^2")
+    fun comparisonCountGrowsLikeNLogN() {
+        val n = 1024
+        val values = IntArray(n) { (it * 7919) % 1000 }
+        val counter = CountingComparator(IntValue.COMPARATOR)
+
+        val list = ints(*values)
+        list.sort(counter)
+
+        val nLogN = n * log2(n.toDouble())
+        println("    n=$n, сравнений=${counter.calls}, n*log2(n)=${nLogN.toInt()}, n^2=${n * n}")
+
+        assertTrue(counter.calls >= (nLogN / 2).toLong(), "Сравнений слишком мало: ${counter.calls}")
+        assertTrue(counter.calls <= (nLogN * 1.5).toLong(), "Сравнений больше, чем n*log2(n): ${counter.calls}")
+        assertTrue(counter.calls < n.toLong() * n / 10, "Сравнений порядка n^2 — сортировка не слиянием")
+    }
+
+    @Test
+    @DisplayName("счетчик сравнений растет при удвоении n (грубая проверка сложности)")
+    fun comparisonCountGrowsWithN() {
+        fun callsFor(n: Int): Long {
+            val values = IntArray(n) { (it * 7919) % 1000 }
+            val counter = CountingComparator(IntValue.COMPARATOR)
+            val list = ints(*values)
+            list.sort(counter)
+            return counter.calls
+        }
+
+        val calls512 = callsFor(512)
+        val calls1024 = callsFor(1024)
+        val ratio = calls1024.toDouble() / calls512
+        println("    сравнений: n=512 -> $calls512, n=1024 -> $calls1024 (отношение ${"%.2f".format(ratio)})")
+        assertTrue(calls1024 > calls512, "Число сравнений не выросло при удвоении n")
+        assertTrue(calls1024 < calls512 * 3, "Рост сравнений ближе к n^2, чем к n*log2(n)")
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/GreyBoxSortTest.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/PerformanceTest.kt (181 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.support.CountingComparator
+import com.example.lab3_kitpo.support.IntValue
+import com.example.lab3_kitpo.support.PrintResult
+import com.example.lab3_kitpo.support.ints
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.openjdk.jol.info.GraphLayout
+import kotlin.math.log2
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Батч 6. Тестирование производительности и профилирование памяти метода сортировки.
+ *
+ * Методика (по заданию «Оценка производительности программ»):
+ *  - размерность СД удваивается: 500 ... 64000;
+ *  - для каждой n выполняются 3 прогревочных прогона (прогрев JIT) и 5 замеров,
+ *    берется медиана — это «грязное» время работы метода;
+ *  - трудоемкость оценивается независимо от времени: программным счетчиком
+ *    обращений к компаратору (CountingComparator);
+ *  - память: используемая куча до и после построения списка
+ *    (Runtime.totalMemory - freeMemory после System.gc) + точные размеры
+ *    объектов через jol (GraphLayout).
+ *
+ * Таблицы печатаются в консоль (showStandardStreams = true), поэтому прогон
+ * `scripts\gradlew-ascii.cmd perfTest` целиком пригоден для вставки в отчет.
+ * Тесты помечены @Tag("perf") и НЕ входят в обычный `gradlew test`.
+ */
+@ExtendWith(PrintResult::class)
+@Tag("perf")
+@DisplayName("Батч 6. Производительность и память")
+class PerformanceTest {
+
+    private val sizes = listOf(500, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000)
+
+    @Test
+    @DisplayName("время сортировки: медиана 5 замеров, зависимость от размерности")
+    fun timeGrowsLikeNLogN() {
+        println()
+        println("    n        | медиана, мс | t/(n*log2 n), нс | прогоны, мс")
+
+        // Глобальный прогрев: JIT компилирует sort/merge/middle до начала замеров,
+        // иначе первые размерности измеряются на интерпретаторе (артефакт: n=4000 «медленнее» n=8000).
+        val warmupValues = IntArray(20_000) { (it * 7919) % 10007 }
+        repeat(20) { measureOnce(warmupValues, check = false) }
+
+        val medians = LinkedHashMap<Int, Double>()
+
+        for (n in sizes) {
+            val values = IntArray(n) { (it * 7919) % 10007 }
+            repeat(3) { measureOnce(values, check = false) }         // локальный прогрев
+            val runs = (1..5).map { measureOnce(values) }
+            val median = runs.sorted()[runs.size / 2]
+            medians[n] = median
+            val perOperation = median * 1_000_000.0 / (n * log2(n.toDouble()))
+            println("    %-8d | %11.3f | %16.2f | %s".format(n, median, perOperation,
+                runs.joinToString(", ") { "%.3f".format(it) }))
+        }
+
+        val ratios = sizes.zipWithNext { small, big -> medians[big]!! / medians[small]!! }
+        println("    отношения t(2n)/t(n): " + ratios.joinToString(", ") { "%.2f".format(it) })
+        println("    для n*log2(n) ожидается около 2,1 (среднее по крупным размерностям)")
+        val tailRatios = ratios.drop(ratios.size / 2)
+        val averageRatio = tailRatios.average()
+        println("    среднее по крупным размерностям: %.2f".format(averageRatio))
+
+        val last = sizes.last()
+        assertTrue(medians[last]!! > 0.0, "Время сортировки не измерено")
+        assertTrue(averageRatio in 1.6..3.0,
+            "Средний рост времени не похож на n*log2(n): $averageRatio")
+    }
+
+    @Test
+    @DisplayName("трудоемкость: число сравнений растет как n*log2(n)")
+    fun comparisonCountTable() {
+        println()
+        println("    n        | сравнений | n*log2(n) | сравнений/(n*log2 n) | n^2")
+        for (n in sizes) {
+            val values = IntArray(n) { (it * 7919) % 10007 }
+            val counter = CountingComparator(IntValue.COMPARATOR)
+            val list = ints(*values)
+            list.sort(counter)
+            val nLogN = n * log2(n.toDouble())
+            println("    %-8d | %9d | %9d | %20.3f | %d".format(n, counter.calls, nLogN.toInt(),
+                counter.calls / nLogN, n.toLong() * n))
+            assertTrue(counter.calls < n.toLong() * n / 10, "Число сравнений порядка n^2 при n=$n")
+        }
+    }
+
+    @Test
+    @DisplayName("память: используемая куча растет линейно с размерностью")
+    fun memoryGrowsLinearly() {
+        println()
+        println("    n        | объектов данных | узлов | байт (куча) | байт/элемент")
+        val perElement = LinkedHashMap<Int, Double>()
+
+        for (n in listOf(10_000, 20_000, 40_000, 80_000)) {
+            val before = usedHeap()
+            val list = SinglyLinkedList<IntValue>()
+            repeat(n) { list.addToEnd(IntValue(it)) }
+            val after = usedHeap()
+
+            val bytes = after - before
+            val bytesPerElement = bytes.toDouble() / n
+            perElement[n] = bytesPerElement
+            println("    %-8d | %15d | %5d | %11d | %12.2f".format(n, n, list.size, bytes, bytesPerElement))
+            assertEquals(n, list.size, "Число узлов не совпадает с n")
+        }
+
+        val smallest = perElement.keys.min()
+        val biggest = perElement.keys.max()
+        val relativeSpread = perElement[smallest]!! / perElement[biggest]!!
+        println("    байт/элемент: n=$smallest -> %.2f, n=$biggest -> %.2f (разброс %.2f)"
+            .format(perElement[smallest], perElement[biggest], relativeSpread))
+        assertTrue(perElement[biggest]!! in 8.0..256.0,
+            "Неправдоподобный размер одного элемента: ${perElement[biggest]}")
+        assertTrue(relativeSpread in 0.5..2.0,
+            "Память на элемент зависит от n — зависимость не линейная")
+    }
+
+    @Test
+    @DisplayName("точные размеры объектов через jol: узел списка и элемент данных")
+    fun objectSizesWithJol() {
+        val value = IntValue(42)
+        val node = SinglyLinkedList.Node(value)
+        val list = SinglyLinkedList<IntValue>()
+        list.addToEnd(value)
+
+        val valueSize = GraphLayout.parseInstance(value).totalSize()
+        val nodeSize = GraphLayout.parseInstance(node).totalSize()
+        val listSize = GraphLayout.parseInstance(list).totalSize()
+
+        println()
+        println("    IntValue (элемент данных): $valueSize байт")
+        println("    Node (узел списка + элемент): $nodeSize байт")
+        println("    список из 1 элемента: $listSize байт")
+
+        assertTrue(valueSize > 0 && nodeSize > valueSize, "jol вернул неправдоподобные размеры")
+    }
+
+    @Test
+    @DisplayName("количество объектов: n элементов данных и n вспомогательных узлов")
+    fun objectCounts() {
+        println()
+        println("    n        | объектов данных | вспомогательных узлов")
+        for (n in listOf(1_000, 10_000, 100_000)) {
+            val list = SinglyLinkedList<IntValue>()
+            repeat(n) { list.addToEnd(IntValue(it)) }
+            var nodes = 0
+            list.forEach { nodes++ }
+            println("    %-8d | %15d | %21d".format(n, n, nodes))
+            assertEquals(n, nodes, "Число узлов не равно размерности СД")
+        }
+    }
+
+    // ==================== Служебное ====================
+
+    private fun measureOnce(values: IntArray, check: Boolean = true): Double {
+        val list = ints(*values)
+        val start = System.nanoTime()
+        list.sort(IntValue.COMPARATOR)
+        val elapsed = System.nanoTime() - start
+        if (check) assertEquals(values.size, list.size)
+        return elapsed / 1_000_000.0
+    }
+
+    private fun usedHeap(): Long {
+        val runtime = Runtime.getRuntime()
+        repeat(3) {
+            System.gc()
+            Thread.sleep(50)
+        }
+        return runtime.totalMemory() - runtime.freeMemory()
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/PerformanceTest.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/SmokeTest.kt (35 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.support.IntValue
+import com.example.lab3_kitpo.support.PrintResult
+import com.example.lab3_kitpo.support.assertSorted
+import com.example.lab3_kitpo.support.ints
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+
+/**
+ * Дымовой тест: проверяет, что собранная инфраструктура работает
+ * (тестовый ТД, построение списка, компаратор, assertSorted, PrintResult).
+ */
+@ExtendWith(PrintResult::class)
+@DisplayName("Батч 1. Smoke: инфраструктура тестов")
+class SmokeTest {
+
+    @Test
+    @DisplayName("сортировка трех элементов по возрастанию")
+    fun sortThree() {
+        val list = ints(3, 1, 2)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3), list)
+    }
+
+    @Test
+    @DisplayName("пустой список не меняется")
+    fun sortEmpty() {
+        val list = ints()
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(emptyList<Int>(), list)
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/SmokeTest.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/StructuralSortTest.kt (212 lines) ---
+
+package com.example.lab3_kitpo
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.support.IntValue
+import com.example.lab3_kitpo.support.PrintResult
+import com.example.lab3_kitpo.support.assertSameContent
+import com.example.lab3_kitpo.support.assertSorted
+import com.example.lab3_kitpo.support.ints
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+
+/**
+ * Батч 2. Структурное тестирование метода сортировки.
+ *
+ * Цель (по заданию): покрытие операторов, условий и путей в методах
+ * SinglyLinkedList.sort / mergeSort / middle / merge.
+ *
+ * Карта покрытия:
+ *  - sort:      head?.next == null  -> пусто / один / два и более
+ *  - mergeSort: node?.next == null  -> рекурсивное дно (1 элемент)
+ *  - middle:    fast != null && fast.next != null -> три комбинации (n=2, n=3, n>=4)
+ *  - merge:     append: last == null (первое добавление / последующие)
+ *               while: left != null && right != null (оба непусты / левый кончился / правый кончился)
+ *               compare <= 0 (true / false)
+ *               rest = left ?: right (левая ветвь / правая ветвь)
+ *  - sort:      while (last?.next != null) -> цикл выполняется и завершается
+ */
+@ExtendWith(PrintResult::class)
+@Tag("structural")
+@DisplayName("Батч 2. Структурное тестирование: операторы, условия, пути")
+class StructuralSortTest {
+
+    // ==================== sort: head?.next == null ====================
+
+    @Test
+    @DisplayName("пустой список: head == null")
+    fun emptyList() {
+        val list = ints()
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(emptyList<Int>(), list)
+    }
+
+    @Test
+    @DisplayName("один элемент: head.next == null")
+    fun singleElement() {
+        val list = ints(7)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(7), list)
+    }
+
+    @Test
+    @DisplayName("два элемента по возрастанию")
+    fun twoAscending() {
+        val list = ints(1, 2)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2), list)
+    }
+
+    @Test
+    @DisplayName("два элемента по убыванию (одна перестановка)")
+    fun twoDescending() {
+        val list = ints(2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2), list)
+    }
+
+    @Test
+    @DisplayName("два равных элемента")
+    fun twoEqual() {
+        val list = ints(5, 5)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(5, 5), list)
+    }
+
+    // ==================== middle: fast != null && fast.next != null ====================
+
+    @Test
+    @DisplayName("три элемента: цикл middle выполняется один раз")
+    fun threeElements() {
+        val list = ints(3, 1, 2)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3), list)
+    }
+
+    @Test
+    @DisplayName("четыре элемента: ровное деление пополам")
+    fun fourElements() {
+        val list = ints(4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 4), list)
+    }
+
+    @Test
+    @DisplayName("пять элементов: нечетная длина")
+    fun fiveElements() {
+        val list = ints(5, 1, 4, 2, 3)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 4, 5), list)
+    }
+
+    @Test
+    @DisplayName("шесть элементов")
+    fun sixElements() {
+        val list = ints(6, 5, 4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 4, 5, 6), list)
+    }
+
+    @Test
+    @DisplayName("семь элементов (2^3 - 1)")
+    fun sevenElements() {
+        val list = ints(7, 6, 5, 4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 4, 5, 6, 7), list)
+    }
+
+    @Test
+    @DisplayName("восемь элементов (2^3)")
+    fun eightElements() {
+        val list = ints(8, 7, 6, 5, 4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 4, 5, 6, 7, 8), list)
+    }
+
+    // ==================== merge: compare <= 0 ====================
+
+    @Test
+    @DisplayName("уже отсортирован: все сравнения дают true")
+    fun alreadySorted() {
+        val list = ints(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted((1..10).toList(), list)
+    }
+
+    @Test
+    @DisplayName("обратный порядок: все сравнения дают false")
+    fun reverseSorted() {
+        val list = ints(10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted((1..10).toList(), list)
+    }
+
+    // ==================== merge: какой подсписок кончается первым ====================
+
+    @Test
+    @DisplayName("левый подсписок кончается первым: rest = правая половина")
+    fun leftExhaustedFirst() {
+        val list = ints(1, 2, 3, 10, 20, 30)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 10, 20, 30), list)
+    }
+
+    @Test
+    @DisplayName("правый подсписок кончается первым: rest = левая половина")
+    fun rightExhaustedFirst() {
+        val list = ints(10, 20, 30, 1, 2, 3)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 3, 10, 20, 30), list)
+    }
+
+    @Test
+    @DisplayName("сложный неупорядоченный набор (смешанные пути слияния)")
+    fun mixedPaths() {
+        val values = intArrayOf(15, 3, 9, 1, 12, 7, 20, 2, 18, 5, 11, 4, 8, 19, 6, 14, 10, 17, 13, 16)
+        val list = ints(*values)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(values.sorted().toList(), list)
+    }
+
+    @Test
+    @DisplayName("повторяющиеся значения: сравнение <= дает true")
+    fun duplicates() {
+        val list = ints(2, 1, 2, 1, 2, 1)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 1, 1, 2, 2, 2), list)
+    }
+
+    // ==================== sort: размер, повторный вызов, работоспособность ====================
+
+    @Test
+    @DisplayName("сортировка не изменяет состав и размер")
+    fun sizeAndContentPreserved() {
+        val values = intArrayOf(9, 4, 7, 1, 8, 2, 6, 3, 5)
+        val list = ints(*values)
+        val sizeBefore = list.size
+        list.sort(IntValue.COMPARATOR)
+        kotlin.test.assertEquals(sizeBefore, list.size, "Размер списка изменился")
+        assertSameContent(values.toList(), list)
+    }
+
+    @Test
+    @DisplayName("повторная сортировка: путь обновления tail в sort")
+    fun sortTwice() {
+        val list = ints(7, 2, 9, 1, 5)
+        list.sort(IntValue.COMPARATOR)
+        list.sort(IntValue.COMPARATOR)
+        assertSorted(listOf(1, 2, 5, 7, 9), list)
+        kotlin.test.assertEquals(5, list.size)
+    }
+
+    @Test
+    @DisplayName("после сортировки список остается рабочим (addToEnd идет в конец)")
+    fun listUsableAfterSort() {
+        val list: SinglyLinkedList<IntValue> = ints(4, 1, 3)
+        list.sort(IntValue.COMPARATOR)
+        list.addToEnd(IntValue(99))
+        assertSorted(listOf(1, 3, 4, 99), list)
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/StructuralSortTest.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/support/CountingComparator.kt (26 lines) ---
+
+package com.example.lab3_kitpo.support
+
+import com.example.lab3_kitpo.types.Comparator
+
+/**
+ * Обёртка над компаратором со счётчиком вызовов compare.
+ *
+ * Программный счётчик трудоёмкости: у сортировки слиянием число сравнений
+ * оценивается как n*log2(n) (для n элементов). Не зависит от «грязного»
+ * времени работы, поэтому удобен для проверки сложности в тестах.
+ */
+class CountingComparator<T>(private val delegate: Comparator<T>) : Comparator<T> {
+
+    var calls: Long = 0
+        private set
+
+    override fun compare(a: T, b: T): Int {
+        calls++
+        return delegate.compare(a, b)
+    }
+
+    fun reset() {
+        calls = 0
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/support/CountingComparator.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/support/IntValue.kt (48 lines) ---
+
+package com.example.lab3_kitpo.support
+
+import com.example.lab3_kitpo.types.Comparator
+import com.example.lab3_kitpo.types.UserType
+import java.io.InputStreamReader
+
+/**
+ * Тестовый тип данных: целое число с числовым компаратором.
+ *
+ * Живет только в тестах (main-код не трогаем). Нужен, чтобы кейсы были читаемыми:
+ * [3, 1, 4, 1, 5] -> [1, 1, 3, 4, 5], а ожидаемые последовательности задавались
+ * числами, без разбора строковых форматов.
+ */
+class IntValue(val value: Int = 0) : UserType<IntValue> {
+
+    override fun typeName(): String = "IntValue"
+
+    override fun create(): IntValue = IntValue(0)
+
+    override fun copy(): IntValue = IntValue(value)
+
+    override fun readValue(input: InputStreamReader): IntValue {
+        val sb = StringBuilder()
+        var c = input.read()
+        while (c != -1 && c != '\n'.code) {
+            if (c != '\r'.code) sb.append(c.toChar())
+            c = input.read()
+        }
+        return parseValue(sb.toString())
+    }
+
+    override fun parseValue(ss: String): IntValue = IntValue(ss.trim().toInt())
+
+    override fun getTypeComparator(): Comparator<IntValue> = COMPARATOR
+
+    override fun toString(): String = value.toString()
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is IntValue && value == other.value)
+
+    override fun hashCode(): Int = value
+
+    companion object {
+        /** Компаратор по значению — используется и в main-сценарии, и в тестах. */
+        val COMPARATOR: Comparator<IntValue> = Comparator { a, b -> a.value.compareTo(b.value) }
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/support/IntValue.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/support/PrintResult.kt (34 lines) ---
+
+package com.example.lab3_kitpo.support
+
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.extension.TestWatcher
+import java.util.Optional
+
+/**
+ * Печатает результат каждого теста в консоль: PASS / FAIL / ABORT / SKIP + имя теста.
+ *
+ * Требование л.р.4: «фиксировать нормальное и ошибочное выполнение каждого теста».
+ * Подключается к классу тестов аннотацией @ExtendWith(PrintResult::class).
+ * Вывод попадает в лог прогона (showStandardStreams = true) и в отчёт Gradle.
+ */
+class PrintResult : TestWatcher {
+
+    private fun name(context: ExtensionContext): String = context.displayName
+
+    override fun testSuccessful(context: ExtensionContext) {
+        println("PASS  ${name(context)}")
+    }
+
+    override fun testFailed(context: ExtensionContext, cause: Throwable?) {
+        println("FAIL  ${name(context)} — ${cause?.message}")
+    }
+
+    override fun testAborted(context: ExtensionContext, cause: Throwable?) {
+        println("ABORT ${name(context)} — ${cause?.message}")
+    }
+
+    override fun testDisabled(context: ExtensionContext, reason: Optional<String>) {
+        println("SKIP  ${name(context)} — ${reason.orElse("без причины")}")
+    }
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/support/PrintResult.kt ---
+
+--- FILE: src/test/kotlin/com/example/lab3_kitpo/support/SortAssertions.kt (65 lines) ---
+
+package com.example.lab3_kitpo.support
+
+import com.example.lab3_kitpo.list.SinglyLinkedList
+import com.example.lab3_kitpo.types.impl.StringType
+import kotlin.test.fail
+
+// ==================== Построение списков ====================
+
+/** Строит список из переданных значений (в том же порядке). */
+fun <T : Any> linkedListOf(vararg values: T): SinglyLinkedList<T> {
+    val list = SinglyLinkedList<T>()
+    values.forEach { list.addToEnd(it) }
+    return list
+}
+
+/** Список тестовых IntValue из чисел. */
+fun ints(vararg values: Int): SinglyLinkedList<IntValue> =
+    linkedListOf(*values.map { IntValue(it) }.toTypedArray())
+
+/** Список StringType из строк. */
+fun strings(vararg values: String): SinglyLinkedList<StringType> =
+    linkedListOf(*values.map { StringType(it) }.toTypedArray())
+
+// ==================== Проверка результата ====================
+
+/**
+ * Представление списка в виде набора значений в порядке следования.
+ * Специально через toString(): так проверяется порядок данных, а не идентичность объектов.
+ */
+fun fingerprint(list: SinglyLinkedList<*>): List<String> =
+    list.toList().map { it.toString().trim() }
+
+/**
+ * Проверяет порядок элементов списка.
+ *
+ * Требование л.р.4 «выводить несовпадения»: при расхождении печатается номер первой
+ * несовпавшей позиции и оба набора целиком, после чего тест падает.
+ */
+fun assertSorted(expected: List<*>, list: SinglyLinkedList<*>) {
+    val exp = expected.map { it.toString().trim() }
+    val actual = fingerprint(list)
+    if (exp == actual) {
+        println("    OK: $actual")
+        return
+    }
+    val idx = (0 until maxOf(exp.size, actual.size))
+        .firstOrNull { i -> exp.getOrNull(i) != actual.getOrNull(i) } ?: 0
+    println("    НЕСОВПАДЕНИЕ на позиции $idx")
+    println("      ожидалось: $exp")
+    println("      получено : $actual")
+    fail("Позиция $idx: ожидалось ${exp.getOrNull(idx)}, получено ${actual.getOrNull(idx)}")
+}
+
+/** Проверяет, что список содержит ровно переданные значения (в любом порядке). */
+fun assertSameContent(expected: List<*>, list: SinglyLinkedList<*>) {
+    val exp = expected.map { it.toString().trim() }.sorted()
+    val actual = fingerprint(list).sorted()
+    if (exp != actual) {
+        println("    НЕСОВПАДЕНИЕ состава")
+        println("      ожидалось: $exp")
+        println("      получено : $actual")
+    }
+    kotlin.test.assertEquals(exp, actual, "Состав элементов списка изменился")
+}
+--- END: src/test/kotlin/com/example/lab3_kitpo/support/SortAssertions.kt ---

@@ -27,6 +27,7 @@ demo_*.txt
 demo_*.json
 smoke_*.txt
 smoke_*.json
+mutants_run_*.txt
 
 ### Eclipse ###
 .apt_generated

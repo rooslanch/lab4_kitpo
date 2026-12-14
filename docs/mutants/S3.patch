@@ -1,0 +1,13 @@
+diff --git a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+index 14b90e8..41e7747 100644
+--- a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
++++ b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+@@ -147,7 +147,7 @@ class SinglyLinkedList<T : Any> {
+         var fast: Node<T>? = node.next
+         while (fast != null && fast.next != null) {
+             slow = slow.next!!
+-            fast = fast.next!!.next
++            fast = fast.next
+         }
+         return slow
+     }

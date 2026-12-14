@@ -1,0 +1,13 @@
+diff --git a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+index 14b90e8..7173e3f 100644
+--- a/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
++++ b/src/main/kotlin/com/example/lab3_kitpo/list/SinglyLinkedList.kt
+@@ -127,7 +127,7 @@ class SinglyLinkedList<T : Any> {
+         head = mergeSort(head, comp)
+         var last = head
+         while (last?.next != null) last = last.next
+-        tail = last
++        // MUTANT G1: tail не обновляется
+     }
+ 
+     /** Рекурсивно делит список пополам и сортирует каждую половину. */

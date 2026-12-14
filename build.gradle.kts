@@ -1,6 +1,7 @@
 plugins {
     kotlin("jvm") version "2.4.20"
     application
+    jacoco
 }
 
 group = "com.example"
@@ -34,7 +35,11 @@ dependencies {
     implementation("org.openjfx:javafx-graphics:$javafxVersion:$javafxClassifier")
     implementation("org.openjfx:javafx-controls:$javafxVersion:$javafxClassifier")
 
-    testImplementation(kotlin("test"))
+    // ===== Тестирование (л.р.4) =====
+    testImplementation(kotlin("test"))                                // ассерты в стиле Kotlin
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")      // JUnit 5 + @ParameterizedTest
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")     // Gradle 9 не подставляет сам
+    testImplementation("org.openjdk.jol:jol-core:0.17")               // точный размер объектов (память)
 }
 
 kotlin {
@@ -50,7 +55,37 @@ application {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("perf")            // обычный прогон быстрый и без таймингов
+    }
+    finalizedBy(tasks.jacocoTestReport)
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true     // println из тестов попадает в лог прогона
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// Тяжёлые тесты производительности и памяти: gradlew.bat perfTest
+tasks.register<Test>("perfTest") {
+    group = "verification"
+    description = "Тестирование производительности и профилирование памяти метода сортировки"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("perf") }
+    shouldRunAfter(tasks.test)
+    testLogging {
+        events("passed", "failed")
+        showStandardStreams = true
+    }
 }
 
 // Отдельный таск для запуска GUI из консоли: gradlew.bat runGui
