@@ -45,8 +45,12 @@ powershell -ExecutionPolicy Bypass -File scripts\run-mutants.ps1   # прого�
 | тот же `-cp` внутри `@argfile` (UTF-8) | `Could not find or load main class` |
 | `gradlew.bat test` из `C:\Users\Руслан\IdeaProjects\lab4_kitpo` | `ClassNotFoundException` |
 | `gradlew.bat test` из `C:\lab4_ascii` | BUILD SUCCESSFUL, тесты идут |
+| `gradlew.bat test` из `C:\Users\Руслан\...`, но `buildDir=C:\lab4_ascii\build` и `GRADLE_USER_HOME=C:\gradle-home` | BUILD SUCCESSFUL (кириллица осталась только в рабочем каталоге) |
+| то же, но `GRADLE_USER_HOME` по умолчанию (`C:\Users\Руслан\.gradle`) | `Could not write standard input to Gradle Test Executor 1` — воркер не стартует |
 
 `-Dfile.encoding=UTF-8` / `-Dsun.jnu.encoding=UTF-8` (и для демона, и для воркера) не помогают.
+Ломает кириллица именно в элементах **classpath** (классы проекта и jar-зависимости из Gradle user home),
+а не рабочий каталог процесса: при ASCII-путях в classpath запуск идёт даже из кириллического каталога.
 
 **Вариант 1 — штатный (делегирование Gradle остаётся):**
 
@@ -56,6 +60,10 @@ powershell -ExecutionPolicy Bypass -File scripts\run-mutants.ps1   # прого�
    * `Gradle user home`: `C:\gradle-home` (иначе воркер вообще не стартует:
      `Could not find or load main class ...GradleWorkerMain`);
    * `Gradle JVM`: JDK 21 (Temurin 21 установлен; в проекте `kotlin { jvmToolchain(21) }`).
+
+   В `.idea/gradle.xml` эти два значения хранятся как `serviceDirectoryPath=C:/gradle-home`
+   и `gradleJvm=temurin-21` — они уже прописаны в репозитории, так что после открытия
+   `C:\lab4_ascii` настройки подхватываются сами (проверить: Settings → Gradle).
 3. Run с gutter'а у теста/класса — IDEA выполнит `:test --tests ...` уже по ASCII-путям,
    прогон совпадёт с `scripts\gradlew-ascii.cmd test`.
 
