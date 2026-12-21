@@ -72,8 +72,12 @@ foreach ($m in $mutants) {
     [System.IO.File]::WriteAllText($target, $original, $utf8)
 
     $lines = Get-Content $logFile -Encoding UTF8
-    $passed = ($lines | Select-String -Pattern ' PASSED').Count
-    $failed = ($lines | Select-String -Pattern ' FAILED').Count
+    # Считаем только строки результатов тестов ("<класс> > <тест> PASSED|FAILED|SKIPPED"):
+    # служебные строки Gradle ("> Task :test FAILED", "BUILD FAILED", "54 tests completed, N failed")
+    # в подсчёт попадать не должны.
+    $passed = ($lines | Where-Object { $_ -match ' PASSED$' }).Count
+    $failed = ($lines | Where-Object {
+            $_ -match ' FAILED$' -and $_ -notmatch 'tests completed' -and $_ -notmatch '^(\s*> Task|BUILD)' }).Count
     $ok = ($lines | Select-String -Pattern 'BUILD SUCCESSFUL').Count -gt 0
 
     $header = @()
