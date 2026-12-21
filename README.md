@@ -9,12 +9,19 @@
 Тестовый воркер Gradle падает с `Could not find or load main class
 worker.org.gradle.process.internal.worker.GradleWorkerMain`, если в его classpath есть кириллица.
 На этой машине не-ASCII и путь проекта, и `GRADLE_USER_HOME`, поэтому оба заменены ASCII-путями
-через junction (подробности — в `gradle.properties` и §«Риски» в `TODO.md`).
+(подробности — в `gradle.properties` и §«Риски» в `TODO.md`).
 `-Dfile.encoding=UTF-8` и `-Dsun.jnu.encoding=UTF-8` проблему **не** решают (проверено).
 
+* проект — **реальный каталог** `C:\lab4_ascii` (копия рабочей копии со своим `.git`);
+  junction для проекта **не работает** (IDEA канонизирует путь — см. ниже);
+* `GRADLE_USER_HOME` — junction `C:\gradle-home → C:\Users\Руслан\.gradle`
+  (для Gradle user home junction годится: его путь попадает в classpath строкой как есть).
+
 ```powershell
-# один раз создать junction-ы (PowerShell, без прав администратора):
-New-Item -ItemType Junction -Path C:\lab4_ascii  -Target C:\Users\Руслан\IdeaProjects\lab4_kitpo
+# C:\lab4_ascii — реальный каталог (не ссылка); проверить:
+Get-Item C:\lab4_ascii | Select-Object LinkType      # должно быть пусто
+
+# один раз создать junction для Gradle user home (без прав администратора):
 New-Item -ItemType Junction -Path C:\gradle-home -Target C:\Users\Руслан\.gradle
 
 # далее все Gradle-задачи — через хелпер:
@@ -24,8 +31,8 @@ scripts\gradlew-ascii.cmd build       # сборка + jacocoTestReport
 powershell -ExecutionPolicy Bypass -File scripts\run-mutants.ps1   # прогон 9 мутантов
 ```
 
-В IntelliJ IDEA открывать проект по ASCII-пути `C:\lab4_ascii` — иначе кнопка Run у теста упадет
-по той же причине.
+В IntelliJ IDEA открывать проект по ASCII-пути `C:\lab4_ascii` (реальный каталог) — иначе кнопка Run
+у теста упадет по той же причине.
 
 ## Запуск тестов из UI IntelliJ IDEA (кнопка Run у теста)
 
@@ -52,9 +59,28 @@ powershell -ExecutionPolicy Bypass -File scripts\run-mutants.ps1   # прого�
 Ломает кириллица именно в элементах **classpath** (классы проекта и jar-зависимости из Gradle user home),
 а не рабочий каталог процесса: при ASCII-путях в classpath запуск идёт даже из кириллического каталога.
 
+**Почему для проекта нужен реальный каталог, а не junction.** Junction `C:\lab4_ascii →
+C:\Users\Руслан\IdeaProjects\lab4_kitpo` проблему не решает: IDEA канонизирует путь и получает кириллицу
+обратно (`File.getCanonicalFile` → `C:/Users/Руслан/IdeaProjects/lab4_kitpo`). Проверено 21.12.2026 на
+таком junction-проекте:
+
+* в `idea.log` у проекта **два разных пути**: открыт как `lab4_ascii`, а модель и индексы —
+  `project lab4_kitpo`, файлы `C:/Users/Руслан/IdeaProjects/lab4_kitpo/...`;
+* IDEA переписывает `.idea/gradle.xml`, дописывая `<option name="modules">` со
+  `$USER_HOME$/IdeaProjects/lab4_kitpo`, и стирает `serviceDirectoryPath`;
+* `src/test/kotlin` оказывается **вне content root**: у тестов пропадают gutter-значки Run
+  (`File is outside project content roots`), а запуск из UI снова падает с
+  `Unable to load class 'com.example.lab3_kitpo.FunctionalSortTest'`.
+
+Поэтому `C:\lab4_ascii` — настоящий каталог. После переезда (junction → реальный каталог) IDEA нужно
+один раз пересинхронизировать модель Gradle: окно `Gradle` → **Reload All Gradle Projects**
+(или `File → Close Project` и открыть `C:\lab4_ascii` заново). После этого gutter-значки появляются,
+и `:test --tests ...` из UI проходит (проверено: 25 тестов, 0 падений).
+
 **Вариант 1 — штатный (делегирование Gradle остаётся):**
 
-1. `File → Open…` → открыть `C:\lab4_ascii` (ASCII-junction), а не `C:\Users\Руслан\IdeaProjects\lab4_kitpo`.
+1. `File → Open…` → открыть `C:\lab4_ascii` (реальный каталог), а не
+   `C:\Users\Руслан\IdeaProjects\lab4_kitpo`.
 2. `Settings → Build, Execution, Deployment → Build Tools → Gradle`:
    * `Distribution`: `Wrapper` (Gradle 9.6.0);
    * `Gradle user home`: `C:\gradle-home` (иначе воркер вообще не стартует:

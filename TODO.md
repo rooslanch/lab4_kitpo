@@ -120,7 +120,7 @@ README.md · REPORT_MATERIALS.md · project_dump.txt · TODO.md
 - [x] `tasks.test { useJUnitPlatform { excludeTags("perf") }; finalizedBy(tasks.jacocoTestReport) }`
 - [x] `tasks.jacocoTestReport` — `xml.required.set(true)`, `html.required.set(true)`
 - [x] `tasks.register<Test>("perfTest")` — `useJUnitPlatform { includeTags("perf") }`, `shouldRunAfter(test)`
-- [x] `gradle.properties` + `scripts\gradlew-ascii.cmd` — обход **не-ASCII путей** (тестовый воркер падает на кириллице, см. §6): junction `C:\lab4_ascii` -> проект, `C:\gradle-home` -> `.gradle`
+- [x] `gradle.properties` + `scripts\gradlew-ascii.cmd` — обход **не-ASCII путей** (тестовый воркер падает на кириллице, см. §6): проект — реальный каталог `C:\lab4_ascii` (junction IDEA канонизирует обратно в кириллицу), junction `C:\gradle-home` -> `.gradle`
 - [x] **Критерий:** `gradlew.bat build` → BUILD SUCCESSFUL; у `SinglyLinkedList` есть пункт Alt+Enter → Create Test (JUnit5)
 
 ### Батч 1 — support: инфраструктура тестов
@@ -229,7 +229,7 @@ README.md · REPORT_MATERIALS.md · project_dump.txt · TODO.md
 | Флаки по времени | вся перф-часть в `@Tag("perf")`, `excludeTags("perf")` в обычном `test`; пороги мягкие |
 | «Зависающий» мутант (например middle всегда возвращает head → переполнение стека) | такие правки НЕ использовать; выбирать безопасные (см. таблицу мутантов) |
 | JaCoCo + Kotlin: покрытие считается по классам main; имя класса в отчёте | если сборка jacoco падает — логировать; покрытие по строкам сортировки должно быть 100% |
-| **Не-ASCII пути (проверено)** | тестовый воркер Gradle падает с `Could not find or load main class ...GradleWorkerMain`, если в его classpath есть кириллица. На этой машине не-ASCII и путь проекта, и `GRADLE_USER_HOME`. Обход: junction `C:\lab4_ascii` -> проект, `C:\gradle-home` -> `C:\Users\Руслан\.gradle`, запуск через `scripts\gradlew-ascii.cmd`. `-Dfile.encoding=UTF-8` и `-Dsun.jnu.encoding=UTF-8` НЕ помогают (проверено). В IDEA открывать проект по пути `C:\lab4_ascii` |
+| **Не-ASCII пути (проверено)** | тестовый воркер Gradle падает с `Could not find or load main class ...GradleWorkerMain`, если в его classpath есть кириллица. На этой машине не-ASCII и путь проекта, и `GRADLE_USER_HOME`. Обход: проект — реальный каталог `C:\lab4_ascii` (junction не годится: IDEA канонизирует путь и получает кириллицу обратно — пропадают gutter'ы и падает запуск из UI), `GRADLE_USER_HOME` — junction `C:\gradle-home` -> `C:\Users\Руслан\.gradle`, запуск через `scripts\gradlew-ascii.cmd`. `-Dfile.encoding=UTF-8` и `-Dsun.jnu.encoding=UTF-8` НЕ помогают (проверено). В IDEA открывать проект по пути `C:\lab4_ascii` |
 | Тесты на `StringType`/`IntegerBitSet` трогают типы, а не сортировку | держать их минимум (2-3), это проверка независимости СД от ТД, а не тест типов |
 
 ---
