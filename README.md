@@ -27,6 +27,46 @@ powershell -ExecutionPolicy Bypass -File scripts\run-mutants.ps1   # прого�
 В IntelliJ IDEA открывать проект по ASCII-пути `C:\lab4_ascii` — иначе кнопка Run у теста упадет
 по той же причине.
 
+## Запуск тестов из UI IntelliJ IDEA (кнопка Run у теста)
+
+Симптом: IDEA из UI запускает не тесты, а делегирует их Gradle
+(`:test --tests com.example.lab3_kitpo.FunctionalSortTest`), и прогон падает с
+`java.lang.ClassNotFoundException: com.example.lab3_kitpo.FunctionalSortTest`
+(в дереве тестов — `Unable to load class 'com.example.lab3_kitpo.FunctionalSortTest'`).
+
+Причина: Gradle передаёт classpath тестового воркера (и JUnit-раннеру) **через @argfile**,
+а JVM читает @argfile в системной ANSI-кодировке (на этой машине cp1251). Кириллица
+в путях classpath (`C:\Users\Руслан\...`) превращается в мусор → класс не находится.
+Проверено экспериментально:
+
+| Как передан classpath | Результат |
+|---|---|
+| `java -cp "C:\Users\Руслан\...\build\classes\kotlin\test" com.example...FunctionalSortTest` | класс **найден** |
+| тот же `-cp` внутри `@argfile` (UTF-8) | `Could not find or load main class` |
+| `gradlew.bat test` из `C:\Users\Руслан\IdeaProjects\lab4_kitpo` | `ClassNotFoundException` |
+| `gradlew.bat test` из `C:\lab4_ascii` | BUILD SUCCESSFUL, тесты идут |
+
+`-Dfile.encoding=UTF-8` / `-Dsun.jnu.encoding=UTF-8` (и для демона, и для воркера) не помогают.
+
+**Вариант 1 — штатный (делегирование Gradle остаётся):**
+
+1. `File → Open…` → открыть `C:\lab4_ascii` (ASCII-junction), а не `C:\Users\Руслан\IdeaProjects\lab4_kitpo`.
+2. `Settings → Build, Execution, Deployment → Build Tools → Gradle`:
+   * `Distribution`: `Wrapper` (Gradle 9.6.0);
+   * `Gradle user home`: `C:\gradle-home` (иначе воркер вообще не стартует:
+     `Could not find or load main class ...GradleWorkerMain`);
+   * `Gradle JVM`: JDK 21 (Temurin 21 установлен; в проекте `kotlin { jvmToolchain(21) }`).
+3. Run с gutter'а у теста/класса — IDEA выполнит `:test --tests ...` уже по ASCII-путям,
+   прогон совпадёт с `scripts\gradlew-ascii.cmd test`.
+
+**Вариант 2 — быстрый (путь проекта не меняем):**
+
+`Settings → Build, Execution, Deployment → Build Tools → Gradle → Run tests using: IntelliJ IDEA`
+(вместо `Gradle`). Тогда тесты запускает собственный JUnit-раннер IDEA: он передаёт classpath
+прямо в командной строке, а в таком виде кириллица работает. Ограничения: не применяется
+`excludeTags("perf")` (это настройка Gradle-таска `test`) и Gradle-отчёт JaCoCo при таком
+запуске не обновляется — покрытие в этом случае показывает сама IDEA.
+
 ## Структура тестов
 
 ```
